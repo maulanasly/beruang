@@ -29,8 +29,8 @@ function DepositScheduleRow({ row, monthlyRate, taxRate, settings, n }) {
         </summary>
         <${MiniBars} values=${values} titles=${titles} color="var(--chart-orange)" w=${360} h=${96} />
         <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap">
-            <span class="smallcaps" style="font-size:10px">${t(locale, 'depositSchedule.chartLabel')}</span>
-            <span class="muted" style="font-size:11px">${t(locale, 'depositInterest.peak')}: ${formatCurrency(peak, locale, currency)}</span>
+            <span class="smallcaps" style="font-size:var(--fs-xs)">${t(locale, 'depositSchedule.chartLabel')}</span>
+            <span class="muted" style="font-size:var(--fs-xs)">${t(locale, 'depositInterest.peak')}: ${formatCurrency(peak, locale, currency)}</span>
         </div>
         <div class="ledger-table-wrap"><table>
             <thead><tr>
@@ -68,7 +68,7 @@ export function DepositSchedule({ ledger, monthlyRate, taxRate, settings }) {
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:space-between">
             <div class="smallcaps">${t(locale, 'depositSchedule.title')}</div>
             <div style="display:flex; align-items:center; gap:10px">
-                <span class="muted" style="font-size:12px">${t(locale, 'settings.taxRate')} ${formatPercent(taxRate, locale)}</span>
+                <span class="muted" style="font-size:var(--fs-sm)">${t(locale, 'settings.taxRate')} ${formatPercent(taxRate, locale)}</span>
                 <button class="btn-ghost btn-sm" onClick=${exportCsv}>${t(locale, 'io.exportCsv')}</button>
             </div>
         </div>

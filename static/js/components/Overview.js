@@ -2,7 +2,7 @@ import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { loadLedgers } from '../store.js';
 import { navigate } from '../router.js';
 import { calcSnapshot } from '../share.js';
-import { formatCurrency, formatPercent } from '../utils.js';
+import { formatCurrency, formatPercent, formatRate } from '../utils.js';
 import { t } from '../i18n.js';
 import { InfoTip } from './InfoTip.js';
 import { buildMonthlyReturns, portfolioTwr } from '../finance.js';
@@ -150,6 +150,15 @@ export function Overview({ settings }) {
         'term-deposits': tdEntries,
     });
     const twr = portfolioTwr(monthly);
+    // Benchmark input: growth of 100 chain-linked from cash-flow adjusted
+    // monthly returns. Raw value would count new deposits as "performance"
+    // and draw the portfolio 38x above the index.
+    let growth = 100;
+    const growthSeries = monthly.months.map((_, i) => {
+        const r = monthly.portfolio[i];
+        if (i > 0 && typeof r === 'number' && Number.isFinite(r)) growth *= 1 + r;
+        return growth;
+    });
 
     const go = (e, to) => { e.preventDefault(); navigate(to); };
     function loadDemo() {
@@ -161,13 +170,13 @@ export function Overview({ settings }) {
     if (!hasData) {
         return html`<div>
             <div class="card">
-                <h1 style="font-size:22px; margin:0 0 4px">${t(locale, 'nav.portfolio')}</h1>
+                <h1 style="font-size:var(--fs-xl); margin:0 0 4px">${t(locale, 'nav.portfolio')}</h1>
                 <p class="muted">${t(locale, 'overview.noData')}</p>
                 <p class="empty-actions">
                     <a class="btn-link" href="/kalkulator/reksa-dana" onClick=${e=>go(e,'/kalkulator/reksa-dana')}>${t(locale, 'overview.addFirstAsset')}</a>
                     <button class="btn-ghost" onClick=${loadDemo}>${t(locale, 'overview.loadDemo')}</button>
                 </p>
-                <p class="muted" style="font-size:13px">${t(locale, 'overview.emptyHint')}</p>
+                <p class="muted" style="font-size:var(--fs-sm)">${t(locale, 'overview.emptyHint')}</p>
             </div>
             <${PortfolioIo} settings=${settings} />
         </div>`;
@@ -190,9 +199,9 @@ export function Overview({ settings }) {
 
     return html`<div>
         <div class="card">
-            <h1 style="font-size:22px; margin:0 0 4px">${t(locale, 'nav.portfolio')}</h1>
+            <h1 style="font-size:var(--fs-xl); margin:0 0 4px">${t(locale, 'nav.portfolio')}</h1>
             <p class="muted">${t(locale, 'overview.subtitle')}</p>
-            ${provenance && html`<p class="muted" style="font-size:12px">${provenance}</p>`}
+            ${provenance && html`<p class="muted" style="font-size:var(--fs-sm)">${provenance}</p>`}
             ${attention.length > 0 && html`<div class="attention-panel" role="status">
                 <div>
                     <strong>${t(locale, 'overview.attentionTitle')}</strong>
@@ -207,14 +216,13 @@ export function Overview({ settings }) {
                 <div class="card"><div class="smallcaps">${t(locale, 'overview.totalInvested')} <${InfoTip} locale=${locale} tipKey="glossary.capitalInvested" /></div><div class="amount">${formatCurrency(totalInv, locale, settings.currency)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'overview.totalValue')}</div><div class="amount">${formatCurrency(total, locale, settings.currency)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'overview.totalPnl')} <${InfoTip} locale=${locale} tipKey="glossary.pnl" /></div><div class="amount">${formatCurrency(pnl, locale, settings.currency)}</div><div style="margin-top:6px"><span class=${pnl >= 0 ? 'pill-up' : 'pill-down'}>${pnl >= 0 ? '▲ ' : '▼ '}${totalInv ? formatPercent(pnl / totalInv, locale) : '-'}</span></div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'overview.weightedXirr')} <${InfoTip} locale=${locale} tipKey=${weightedXirr != null ? 'glossary.weightedXirr' : 'glossary.apy'} /></div><div class="amount">${weightedXirr != null ? formatPercent(weightedXirr, locale) : (tdApy != null && tdVal > 0 ? html`${formatPercent(tdApy, locale)} <span style="font-size:12px">APY</span>` : '-')}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'overview.twr')} <${InfoTip} locale=${locale} tipKey="glossary.twr" /></div><div class="amount">${twr.annualized != null ? formatPercent(twr.annualized, locale) : '-'}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'overview.weightedXirr')} <${InfoTip} locale=${locale} tipKey=${weightedXirr != null ? 'glossary.weightedXirr' : 'glossary.apy'} /></div><div class="amount">${weightedXirr != null ? formatRate(weightedXirr, locale) : (tdApy != null && tdVal > 0 ? html`${formatPercent(tdApy, locale)} <span class="kpi-na">APY</span>` : html`<span class="muted kpi-na">${t(locale, 'overview.needsCalc')}</span>`)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'overview.twr')} <${InfoTip} locale=${locale} tipKey="glossary.twr" /></div><div class="amount">${twr.annualized != null ? formatRate(twr.annualized, locale) : html`<span class="muted kpi-na">${t(locale, 'kpi.notEnoughData')}</span>`}</div></div>
             </div>
         </div>
         <${TrendChart} labels=${dates} invested=${investedSeries} values=${valueSeries} settings=${settings} />
         <${MonthlyReturnsTable} monthly=${monthly} settings=${settings} />
-        <${BenchmarkPanel} labels=${dates} values=${valueSeries} settings=${settings} />
-        <div class="card"><div class="smallcaps">${t(locale, 'overview.perAsset')} <${InfoTip} locale=${locale} tipKey="glossary.roi" /></div></div>
+        <${BenchmarkPanel} labels=${monthly.months} values=${growthSeries} settings=${settings} />
         <${DonutChart} settings=${settings} series=${[
             { label: t(locale, 'nav.mutualFunds'), value: mfVal, color: ASSET_COLORS['mutual-funds'] },
             { label: t(locale, 'nav.stocks'), value: stVal, color: ASSET_COLORS.stocks },
@@ -223,11 +231,12 @@ export function Overview({ settings }) {
         ${tdInterest && html`<div class="card">
             <div class="smallcaps"><a href="/kalkulator/deposito" onClick=${e=>go(e,'/kalkulator/deposito')}>${t(locale, 'overview.depositInterestTitle')}</a></div>
             <div class="summary-cards" style="margin:10px 0 0">
-                <div class="card" style="margin:0"><div class="smallcaps">${t(locale, 'overview.depositMonthlyInterest')}</div><div class="amount" style="font-size:15px">${formatCurrency(tdInterest.month, locale, settings.currency)}</div></div>
-                <div class="card" style="margin:0"><div class="smallcaps">${t(locale, 'overview.depositNext12')}</div><div class="amount" style="font-size:15px">${formatCurrency(tdInterest.next12Net, locale, settings.currency)}</div></div>
-                <div class="card" style="margin:0"><div class="smallcaps">${t(locale, 'overview.depositNextMaturity')}</div><div class="amount" style="font-size:15px">${tdInterest.nextMaturity || '-'}</div></div>
+                <div class="card" style="margin:0"><div class="smallcaps">${t(locale, 'overview.depositMonthlyInterest')}</div><div class="amount amount--sm">${formatCurrency(tdInterest.month, locale, settings.currency)}</div></div>
+                <div class="card" style="margin:0"><div class="smallcaps">${t(locale, 'overview.depositNext12')}</div><div class="amount amount--sm">${formatCurrency(tdInterest.next12Net, locale, settings.currency)}</div></div>
+                <div class="card" style="margin:0"><div class="smallcaps">${t(locale, 'overview.depositNextMaturity')}</div><div class="amount amount--sm">${tdInterest.nextMaturity || '-'}</div></div>
             </div>
         </div>`}
+        <h2 class="smallcaps section-label">${t(locale, 'overview.perAsset')} <${InfoTip} locale=${locale} tipKey="glossary.roi" /></h2>
         <div class="summary-cards">
             ${[
                 { label: t(locale, 'nav.mutualFunds'), to: '/kalkulator/reksa-dana', value: mfVal, invested: mfInv, extra: mfEdited ? editedText : (mfEst ? t(locale, 'overview.estimated') : null) },
@@ -235,7 +244,7 @@ export function Overview({ settings }) {
                 { label: t(locale, 'nav.termDeposits'), to: '/kalkulator/deposito', value: tdVal, invested: tdInv, extra: tdEdited ? editedText : (tdEst ? t(locale, 'overview.estimated') : null) },
             ].map(a => {
                 const roi = a.invested > 0 ? (a.value - a.invested) / a.invested : null;
-                return html`<div class="card"><div class="smallcaps"><a href=${a.to} onClick=${e=>go(e,a.to)}>${a.label}</a></div><div class="amount">${formatCurrency(a.value, settings.locale, settings.currency)}</div><div style="font-size:15px; font-weight:600">${roi != null ? formatPercent(roi, settings.locale) : '-'}</div><div class="muted" style="font-size:12px">${t(locale, 'overview.invested')} ${formatCurrency(a.invested, settings.locale, settings.currency)}</div>${a.div != null && a.div > 0 ? html`<div class="muted" style="font-size:12px">${t(locale, 'column.dividends')}: ${formatCurrency(a.div, settings.locale, settings.currency)}</div>` : ''}${a.extra ? html`<div class="muted" style="font-size:12px">⚠ ${a.extra}</div>` : ''}</div>`;
+                return html`<div class="card"><div class="smallcaps"><a href=${a.to} onClick=${e=>go(e,a.to)}>${a.label}</a></div><div class="amount">${formatCurrency(a.value, settings.locale, settings.currency)}</div><div class="asset-roi"><span class="muted">${t(locale, 'overview.returnLabel')}</span> ${roi != null ? formatPercent(roi, settings.locale) : '-'}</div><div class="muted" style="font-size:var(--fs-sm)">${t(locale, 'overview.invested')} ${formatCurrency(a.invested, settings.locale, settings.currency)}</div>${a.div != null && a.div > 0 ? html`<div class="muted" style="font-size:var(--fs-sm)">${t(locale, 'column.dividends')}: ${formatCurrency(a.div, settings.locale, settings.currency)}</div>` : ''}${a.extra ? html`<div class="muted" style="font-size:var(--fs-sm)">⚠ ${a.extra}</div>` : ''}</div>`;
             })}
         </div>
         <${GoalsPanel} settings=${settings} totalValue=${total} monthlyAvg=${monthlyAvg} />

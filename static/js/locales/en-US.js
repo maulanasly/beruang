@@ -15,7 +15,7 @@ export default {
   },
   hero: {
     brand: 'Beruang',
-    title: 'Investment Return Tracker',
+    title: 'Investment & loan calculators',
     subtitle:
       'See what your mutual funds, stocks, and deposits really earn. Then test loans, mortgages, and retirement plans.',
   },
@@ -74,6 +74,8 @@ export default {
   },
 
   kpi: {
+    notEnoughData: 'Needs 2+ months',
+    notMeaningful: 'Not meaningful',
     thisMonthUpdate: 'This Month Update',
     latestEntryDate: 'Latest Entry Date',
     latestMom: 'Latest MoM',
@@ -94,6 +96,8 @@ export default {
     summary: 'Latest: {value} versus {invested}; difference {difference}.',
   },
   overview: {
+    returnLabel: 'Return',
+    needsCalc: 'Calculate a ledger first',
     totalInvested: 'Total Invested',
     totalValue: 'Current Value',
     totalPnl: 'Profit / Loss',
@@ -223,6 +227,7 @@ export default {
     insufficient: 'Add entries across at least two months to see month-over-month returns.',
   },
   benchmark: {
+    rebased: 'Both start at 100',
     title: 'Portfolio vs Index',
     idxComposite: 'IDX Composite (IHSG)',
     lq45: 'LQ45',
@@ -378,13 +383,14 @@ export default {
     themeToLight: 'Switch to light mode',
   },
   calc: {
-    mfSubtitle: 'Cash-flow adjusted MoM \u00b7 XIRR via exact dates.',
-    stSubtitle: 'MoM + ROI + XIRR \u00b7 optional dividend yield (%).',
-    tdSubtitle: 'APY prorated interest \u00b7 maturity & rollover tracker.',
+    mfSubtitle: 'Your real annual return from monthly fund deposits, counted by the exact date of each one.',
+    stSubtitle: 'Your real return on IDX stocks, including dividends received, with live prices to fill current value.',
+    tdSubtitle: 'Interest earned to date on your deposits, when each one matures, and what to roll over.',
     apyHint: 'e.g. 6%',
     apyAppliesAll: 'Applies to every row below',
   },
   home: {
+    calcsHint: 'Each one opens with example numbers you can edit, or start blank.',
     eyebrow: 'Invest · borrow · plan ahead',
     title: 'What are your investments earning?',
     subtitle: 'Track mutual funds, stocks and deposits. Compare loan costs, plan debt payoff, and check your retirement target.',
@@ -412,10 +418,6 @@ export default {
     groupCredit: 'Loans & debt',
     groupCompare: 'Big decisions',
 
-    statStripLabel: 'Beruang at a glance',
-    statCalcsLabel: 'free calculators',
-    statAssetsLabel: 'asset types',
-    statSignupLabel: 'accounts required',
     conceptTitle: 'The math behind the numbers',
     conceptXirrTitle: 'Why XIRR beats a simple average',
     conceptXirrDesc: 'Deposits on different dates carry different weight. XIRR finds the single annual rate that accounts for all of them.',
@@ -704,7 +706,8 @@ export default {
   },
 
   related: {
-    title: 'Try also',
+    portfolioLink: 'See all holdings together in Portfolio',
+    title: 'Next calculators',
     toDeposits: 'Parking emergency cash?',
     toDepositsDesc: 'Simulate APY, maturity, and rollover.',
     toStocks: 'Own stocks too?',
@@ -725,9 +728,9 @@ export default {
     toBondsDesc: 'Net monthly coupons and YTM.',
   },
   footer: {
-    tagline: 'Free investment return calculators.',
+    siteLabel: 'Site',
+    tagline: 'Free calculators for investing, loans and planning.',
     navLabel: 'Footer navigation',
-    moreCalcs: 'More calculators ▾',
     dataNote: 'Market data: Yahoo Finance (indicative). Calculations run on this server; ledgers stay in your browser.',
   },
 }

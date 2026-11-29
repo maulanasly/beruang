@@ -2,6 +2,7 @@ import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { evComparison } from '../api.js';
 import { formatCurrency } from '../utils.js';
 import { t } from '../i18n.js';
+import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink } from '../share.js';
 import { HowTo } from './HowTo.js';
 import { Crumbs } from './Crumbs.js';
@@ -83,7 +84,7 @@ export function Ev({ settings }) {
         <div class="card">
             <div class="entry-grid" style="--cols:3">
                 ${FIELDS.map(([key, labelKey]) => html`<label>${t(locale, labelKey)}
-                    <input type="number" min="0" value=${form[key]} onInput=${e=>set(key, e.target.value)} />
+                    <${AmountInput} locale=${locale} value=${form[key]} onInput=${e=>set(key, e.target.value)} />
                 </label>`)}
             </div>
             <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap">
@@ -100,13 +101,13 @@ export function Ev({ settings }) {
                 <div class="card"><div class="smallcaps">${t(locale, 'ev.monthlyIce')}</div><div class="amount">${formatCurrency(result.monthly_ice, locale, currency)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'ev.monthlyEv')}</div><div class="amount">${formatCurrency(result.monthly_ev, locale, currency)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'ev.saving')}</div><div class="amount" style="color:${result.monthly_saving >= 0 ? 'var(--success)' : 'var(--danger)'}">${result.monthly_saving >= 0 ? '▲ ' : '▼ '}${formatCurrency(result.monthly_saving, locale, currency)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'ev.upfront')}</div><div class="amount" style="font-size:15px">${formatCurrency(result.upfront_delta, locale, currency)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'ev.breakEven')} <${InfoTip} locale=${locale} tipKey="glossary.roi" /></div><div class="amount" style="font-size:15px">${breakEvenText()}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'ev.upfront')}</div><div class="amount" style="font-size:var(--fs-md)">${formatCurrency(result.upfront_delta, locale, currency)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'ev.breakEven')} <${InfoTip} locale=${locale} tipKey="glossary.roi" /></div><div class="amount" style="font-size:var(--fs-md)">${breakEvenText()}</div></div>
             </div>
             <div class="card">
                 <div style="display:grid; gap:8px">
                     ${[[t(locale, 'ev.monthlyIce'), result.monthly_ice, 'var(--chart-orange)'], [t(locale, 'ev.monthlyEv'), result.monthly_ev, 'var(--chart-green)']].map(([label, value, color]) => html`<div>
-                        <div style="display:flex; justify-content:space-between; font-size:13px"><span>${label}</span><span class="num">${formatCurrency(value, locale, currency)}</span></div>
+                        <div style="display:flex; justify-content:space-between; font-size:var(--fs-sm)"><span>${label}</span><span class="num">${formatCurrency(value, locale, currency)}</span></div>
                         <div style="height:10px; border-radius:999px; background:var(--chart-track); overflow:hidden"><div style="height:100%; width:${(100 * value / maxBar).toFixed(1)}%; background:${color}"></div></div>
                     </div>`)}
                 </div>

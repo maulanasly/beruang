@@ -56,15 +56,15 @@ export function DepositInterestView({ ledger, summary, monthlyRate, apy, taxRate
         <div class="summary-cards" style="margin:10px 0 12px">
             ${kpis.map(k => html`<article class="card" style="margin:0; padding:8px 10px">
                 <p class="smallcaps" style="margin:0 0 4px">${k.label}</p>
-                <p style="margin:0; font-size:16px; font-weight:600">${k.value}</p>
-                ${k.sub && html`<p class="muted" style="margin:2px 0 0; font-size:11px">${k.sub}</p>`}
+                <p style="margin:0; font-size:var(--fs-md); font-weight:600">${k.value}</p>
+                ${k.sub && html`<p class="muted" style="margin:2px 0 0; font-size:var(--fs-xs)">${k.sub}</p>`}
             </article>`)}
         </div>
 
         <${MiniBars} values=${portValues} titles=${portTitles} color="var(--chart-blue)" w=${640} h=${120} />
         <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap">
-            <span class="smallcaps" style="font-size:10px">${t(locale, 'depositInterest.chartLabel')}</span>
-            <span class="muted" style="font-size:11px">${t(locale, 'depositInterest.peak')}: ${formatCurrency(portPeak, locale, currency)} · ${t(locale, 'depositInterest.cumulative')}: ${formatCurrency(portfolio.totalNet, locale, currency)}</span>
+            <span class="smallcaps" style="font-size:var(--fs-xs)">${t(locale, 'depositInterest.chartLabel')}</span>
+            <span class="muted" style="font-size:var(--fs-xs)">${t(locale, 'depositInterest.peak')}: ${formatCurrency(portPeak, locale, currency)} · ${t(locale, 'depositInterest.cumulative')}: ${formatCurrency(portfolio.totalNet, locale, currency)}</span>
         </div>
         <div class="ledger-table-wrap" style="margin-top:8px"><table>
             <thead><tr>
@@ -88,9 +88,9 @@ export function DepositInterestView({ ledger, summary, monthlyRate, apy, taxRate
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:14px">
             <span class="smallcaps">${t(locale, 'depositInterest.rolloverCycles')}</span>
             ${CYCLES.map(c => html`<button class=${cycles === c ? 'btn-sm' : 'btn-ghost btn-sm'} aria-pressed=${cycles === c} onClick=${() => onCycles && onCycles(c)}>${c}</button>`)}
-            <span class="muted" style="font-size:12px">${t(locale, 'depositInterest.rolloverTotal')}: <strong>${formatCurrency(rollover.totalNet, locale, currency)}</strong></span>
+            <span class="muted" style="font-size:var(--fs-sm)">${t(locale, 'depositInterest.rolloverTotal')}: <strong>${formatCurrency(rollover.totalNet, locale, currency)}</strong></span>
         </div>
         <${MiniBars} values=${rollValues} titles=${rollTitles} color="var(--chart-purple)" w=${640} h=${120} />
-        <div class="muted" style="font-size:11px">${t(locale, 'depositInterest.peak')}: ${formatCurrency(rollPeak, locale, currency)}</div>
+        <div class="muted" style="font-size:var(--fs-xs)">${t(locale, 'depositInterest.peak')}: ${formatCurrency(rollPeak, locale, currency)}</div>
     </section>`;
 }

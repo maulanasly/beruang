@@ -15,7 +15,7 @@ export default {
   },
   hero: {
     brand: 'Beruang',
-    title: 'Pelacak Return Investasi',
+    title: 'Kalkulator investasi & pinjaman',
     subtitle:
       'Cek return asli reksa dana, saham, dan depositomu. Lalu uji cicilan, KPR, dan rencana pensiunmu.',
   },
@@ -73,6 +73,8 @@ export default {
     capitalInvested: 'Modal Diinvestasikan',
   },
   kpi: {
+    notEnoughData: 'Perlu 2+ bulan',
+    notMeaningful: 'Tidak bermakna',
     thisMonthUpdate: 'Pembaruan Bulan Ini',
     latestEntryDate: 'Tanggal Entri Terkini',
     latestMom: 'MoM Terkini',
@@ -93,6 +95,8 @@ export default {
     summary: 'Terkini: {value} dibandingkan {invested}; selisih {difference}.',
   },
   overview: {
+    returnLabel: 'Return',
+    needsCalc: 'Hitung salah satu catatan dulu',
     totalInvested: 'Total Investasi',
     totalValue: 'Nilai Saat Ini',
     totalPnl: 'Laba / Rugi',
@@ -222,6 +226,7 @@ export default {
     insufficient: 'Tambahkan entri pada minimal dua bulan untuk melihat return bulan-ke-bulan.',
   },
   benchmark: {
+    rebased: 'Keduanya mulai dari 100',
     title: 'Portofolio vs Indeks',
     idxComposite: 'IDX Composite (IHSG)',
     lq45: 'LQ45',
@@ -378,13 +383,14 @@ export default {
     themeToLight: 'Ganti ke mode terang',
   },
   calc: {
-    mfSubtitle: 'MoM yang disesuaikan arus kas \u00b7 XIRR memakai tanggal persis.',
-    stSubtitle: 'MoM + ROI + XIRR \u00b7 dividend yield opsional (%).',
-    tdSubtitle: 'Bunga prorata APY \u00b7 pelacak jatuh tempo & rollover.',
+    mfSubtitle: 'Return tahunan aslimu dari setoran reksa dana bulanan, dihitung sesuai tanggal tiap setoran.',
+    stSubtitle: 'Return aslimu di saham IDX, termasuk dividen yang diterima, dengan harga live untuk mengisi nilai terkini.',
+    tdSubtitle: 'Bunga yang sudah didapat dari depositomu, kapan tiap deposito jatuh tempo, dan apa yang perlu di-rollover.',
     apyHint: 'mis. 6%',
     apyAppliesAll: 'Berlaku untuk semua baris di bawah',
   },
   home: {
+    calcsHint: 'Setiap kalkulator terbuka dengan angka contoh yang bisa kamu ubah, atau mulai kosong.',
     eyebrow: 'Investasi · kredit · rencana keuangan',
     title: 'Investasimu menghasilkan berapa?',
     subtitle: 'Hitung hasil reksa dana, saham, dan deposito. Bandingkan biaya kredit, rencanakan pelunasan utang, dan cek target pensiun.',
@@ -412,10 +418,6 @@ export default {
     groupCredit: 'Kredit & utang',
     groupCompare: 'Keputusan besar',
 
-    statStripLabel: 'Beruang sekilas',
-    statCalcsLabel: 'kalkulator gratis',
-    statAssetsLabel: 'jenis aset',
-    statSignupLabel: 'akun diperlukan',
     conceptTitle: 'Matematika di balik angkanya',
     conceptXirrTitle: 'Kenapa XIRR lebih akurat dari rata-rata',
     conceptXirrDesc: 'Setoran di tanggal berbeda punya bobot berbeda. XIRR mencari satu tingkat tahunan yang memperhitungkan semuanya.',
@@ -704,7 +706,8 @@ export default {
   },
 
   related: {
-    title: 'Coba juga',
+    portfolioLink: 'Lihat semua aset sekaligus di Portofolio',
+    title: 'Kalkulator berikutnya',
     toDeposits: 'Parkir dana darurat?',
     toDepositsDesc: 'Simulasikan APY, jatuh tempo, dan rollover.',
     toStocks: 'Punya saham juga?',
@@ -725,9 +728,9 @@ export default {
     toBondsDesc: 'Kupon bersih bulanan dan YTM neto.',
   },
   footer: {
-    tagline: 'Kalkulator return investasi gratis.',
+    siteLabel: 'Situs',
+    tagline: 'Kalkulator gratis untuk investasi, pinjaman, dan perencanaan.',
     navLabel: 'Navigasi footer',
-    moreCalcs: 'Kalkulator lainnya ▾',
     dataNote: 'Data pasar: Yahoo Finance (indikatif). Perhitungan berjalan di server ini; catatan tersimpan di browser-mu.',
   },
 }

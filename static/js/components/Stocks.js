@@ -13,6 +13,7 @@ import { Crumbs } from './Crumbs.js';
 import { RelatedCalcs } from './RelatedCalcs.js';
 import { InfoTip } from './InfoTip.js';
 import { t } from '../i18n.js';
+import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink, normalizeLedgerEntries, calcSnapshot } from '../share.js';
 import { ResultsSection, ResultStatus } from './ResultStatus.js';
 
@@ -202,7 +203,7 @@ export function Stocks({ settings }) {
         <${HowTo} locale=${locale} startOpen=${!result} steps=${[t(locale,'howto.st1'), t(locale,'howto.st2'), t(locale,'howto.st3')]} />
         <details class="card market-tools" open=${toolsOpen || null} onToggle=${e => setToolsOpen(e.target.open)}>
             <summary>${t(locale, 'market.liveIdxPrice')}</summary>
-            <p class="muted" style="font-size:12px">${t(locale, 'market.helperNote')}</p>
+            <p class="muted" style="font-size:var(--fs-sm)">${t(locale, 'market.helperNote')}</p>
             <div class="entry-grid" style="--cols:2">
                 <div style="position:relative">
                     <label>${t(locale, 'form.stockCode')}
@@ -219,7 +220,7 @@ export function Stocks({ settings }) {
                             <span class="muted"> ${s.name}</span>
                         </li>`)}
                     </ul>`}
-                    ${searching && html`<p class="muted" style="font-size:12px; margin:2px 0 0">${t(locale, 'market.searching')}</p>`}
+                    ${searching && html`<p class="muted" style="font-size:var(--fs-sm); margin:2px 0 0">${t(locale, 'market.searching')}</p>`}
                 </div>
                 <label>${t(locale, 'market.targetLedgerRow')}
                     <select value=${targetIndex()} onChange=${e=>setTargetRow(Number(e.target.value))} style="width:100%">
@@ -231,28 +232,29 @@ export function Stocks({ settings }) {
                 <button class="btn-ghost btn-sm" onClick=${doQuote} disabled=${quoteLoading || !quoteSym.trim()}>${quoteLoading ? t(locale, 'market.fetchingQuote') : t(locale, 'ui.fetchQuote')}</button>
                 <button class="btn-ghost btn-sm" onClick=${applyLatest} disabled=${quoteLoading || !quoteSym.trim()}>${t(locale, 'market.applyLatestPrice')}</button>
                 <button class="btn-ghost btn-sm" onClick=${syncAll} disabled=${syncing}>${syncing ? t(locale, 'market.syncingPrices') : t(locale, 'market.syncAllPrices')}</button>
-                ${lastQuote && html`<span class="muted" style="font-size:13px">${t(locale, 'market.lastFetched')}: <strong>${formatCurrency(lastQuote.price, locale, lastQuote.currency)}</strong> ${show(lastQuote.symbol)}${typeof lastQuote.dividend_yield === 'number' ? ` · ${t(locale, 'market.dividendYield')} ${formatPercent(lastQuote.dividend_yield, locale)}` : ''}${lastQuote.delayed ? ` · ${t(locale, 'market.delayedAsOf', { date: lastQuote.as_of })}` : ''}</span>`}
+                ${lastQuote && html`<span class="muted" style="font-size:var(--fs-sm)">${t(locale, 'market.lastFetched')}: <strong>${formatCurrency(lastQuote.price, locale, lastQuote.currency)}</strong> ${show(lastQuote.symbol)}${typeof lastQuote.dividend_yield === 'number' ? ` · ${t(locale, 'market.dividendYield')} ${formatPercent(lastQuote.dividend_yield, locale)}` : ''}${lastQuote.delayed ? ` · ${t(locale, 'market.delayedAsOf', { date: lastQuote.as_of })}` : ''}</span>`}
             </div>
-            ${quoteStatus && html`<p class="muted" style="font-size:13px">${quoteStatus}</p>`}
-            ${syncMsg && html`<p class="muted" style="font-size:13px">${syncMsg}</p>`}
+            ${quoteStatus && html`<p class="muted" style="font-size:var(--fs-sm)">${quoteStatus}</p>`}
+            ${syncMsg && html`<p class="muted" style="font-size:var(--fs-sm)">${syncMsg}</p>`}
         </details>
         <div class="card">
             <div class="section-intro">
                 <strong>${t(locale, 'market.ledgerTitle')}</strong>
                 <span class="muted">${t(locale, 'market.ledgerHint')}</span>
             </div>
-            ${entries.map((e,idx)=> html`<div>
-                <div class="entry-grid" style="--cols:6">
+            ${entries.map((e,idx)=> html`<div class="deposit-row ledger-row">
+                <div class="deposit-row__head">
+                    <strong class="ledger-row__label">${t(locale, 'market.row')} ${idx + 1}${e.date ? html` <span class="muted">· ${e.date}</span>` : ''}</strong>
+                    <button class="btn-ghost btn-sm" onClick=${()=>rm(idx)} aria-label=${`${t(locale, 'common.remove')} ${t(locale, 'market.row')} ${idx + 1}`}>${t(locale, 'common.remove')}</button>
+                </div>
+                <div class="ledger-row__grid">
                     <label>${t(locale, 'form.stockCode')} <input value=${e.symbol||''} onInput=${ev=>upd(idx,'symbol',ev.target.value)} placeholder="BBCA.JK" /></label>
                     <label>${t(locale, 'form.date')} <input type="date" value=${e.date} onInput=${ev=>upd(idx,'date',ev.target.value)} /></label>
-                    <label>${t(locale, 'form.installmentAmount')} <input type="number" value=${e.installment_amount} onInput=${ev=>upd(idx,'installment_amount',ev.target.value)} /></label>
-                    <label>${t(locale, 'form.newSharePurchases')} <input type="number" value=${e.new_share_purchases} onInput=${ev=>upd(idx,'new_share_purchases',ev.target.value)} /></label>
-                    <label>${t(locale, 'form.dividends')} <input type="number" value=${e.dividends} onInput=${ev=>upd(idx,'dividends',ev.target.value)} /></label>
-                    <label>${t(locale, 'column.dividendYield')} <input type="number" step="0.01" value=${e.dividend_yield??''} onInput=${ev=>upd(idx,'dividend_yield',ev.target.value?ev.target.value:null)} /></label>
-                    <button class="btn-ghost btn-sm entry-remove" onClick=${()=>rm(idx)}>${t(locale, 'common.remove')}</button>
-                </div>
-                <div class="entry-grid" style="--cols:1">
-                    <label>${t(locale, 'form.currentValue')} <input type="number" value=${e.current_value} onInput=${ev=>upd(idx,'current_value',ev.target.value)} /></label>
+                    <label>${t(locale, 'form.installmentAmount')} <${AmountInput} locale=${locale} value=${e.installment_amount} onInput=${ev=>upd(idx,'installment_amount',ev.target.value)} /></label>
+                    <label class="ledger-row__key">${t(locale, 'form.currentValue')} <${AmountInput} locale=${locale} value=${e.current_value} onInput=${ev=>upd(idx,'current_value',ev.target.value)} /></label>
+                    <label>${t(locale, 'form.newSharePurchases')} <${AmountInput} locale=${locale} value=${e.new_share_purchases} onInput=${ev=>upd(idx,'new_share_purchases',ev.target.value)} /></label>
+                    <label>${t(locale, 'form.dividends')} <${AmountInput} locale=${locale} value=${e.dividends} onInput=${ev=>upd(idx,'dividends',ev.target.value)} /></label>
+                    <label>${t(locale, 'column.dividendYield')} (%) <input type="number" step="0.01" value=${e.dividend_yield??''} onInput=${ev=>upd(idx,'dividend_yield',ev.target.value?ev.target.value:null)} /></label>
                 </div>
             </div>`)}
             <button class="btn-ghost" onClick=${addRow}>${t(locale, 'common.addRow')}</button>
@@ -264,12 +266,11 @@ export function Stocks({ settings }) {
             <${ResultStatus} locale=${locale} stale=${stale} />
             ${error && html`<p style="color:var(--danger)" role="alert">${error}</p>`}
         </div>
-        <${LedgerIo} asset="stocks" entries=${entries} locale=${locale} onImport=${importRows} />
         ${result && html`<${ResultsSection} locale=${locale} stale=${stale}>
             <${MomentumKpi} ledger=${result.ledger} summary=${result.summary} asset="stocks" settings=${settings} />
             <${AssetChart} ledger=${result.ledger} asset="stocks" settings=${settings} />
-            <div class="card"><div class="smallcaps">${t(locale, 'common.summary')}${resultSymbolLabel ? html`<span class="muted"> · ${resultSymbolLabel}</span>` : ''}</div></div>
-            <${SummaryCards} summary=${result.summary} settings=${settings} />
+            <h3 class="smallcaps section-label">${t(locale, 'common.summary')}${resultSymbolLabel ? html`<span class="muted"> · ${resultSymbolLabel}</span>` : ''}</h3>
+            <${SummaryCards} summary=${result.summary} settings=${settings} omit=${['xirr', 'roi', 'estimated_annual_dividend']} />
             <${LedgerTable} rows=${result.ledger} settings=${settings} columns=${[
                 {key:'date', label:t(locale, 'column.date')},
                 {key:'installment_amount', label:t(locale, 'column.installment'), fmt:'currency'},
@@ -283,6 +284,7 @@ export function Stocks({ settings }) {
         </${ResultsSection}>`}
         <${DividendFocus} settings=${settings} onApply=${applyDividendFocus} />
         ${(result || lastQuote) && html`<${PriceHistory} symbol=${quoteSym} settings=${settings} />`}
+        <${LedgerIo} asset="stocks" entries=${entries} locale=${locale} onImport=${importRows} />
         <${RelatedCalcs} current="stocks" settings=${settings} />
     </div>`;
 }

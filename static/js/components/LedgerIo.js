@@ -79,8 +79,10 @@ export function LedgerIo({ asset, entries, onImport, locale }) {
         }
     }
 
-    return html`<div class="ledger-io">
-        <div class="rows-head"><strong>${t(locale, 'io.importTitle')}</strong></div>
+    // Secondary tool: collapsed and placed after results so it never sits
+    // between the ledger and its answer. Opens itself while a draft exists.
+    return html`<details class="card ledger-io" open=${(text || preview || status) ? true : null}>
+        <summary>${t(locale, 'io.importTitle')}</summary>
         <div class="io-actions" style="flex-wrap:wrap">
             <button class="btn-ghost btn-sm" onClick=${doTemplate}>${t(locale, 'io.template')}</button>
             <button class="btn-ghost btn-sm" onClick=${doExportCsv}>${t(locale, 'io.exportCsv')}</button>
@@ -89,22 +91,22 @@ export function LedgerIo({ asset, entries, onImport, locale }) {
         <textarea class="io-textarea" value=${text} onInput=${e => { setText(e.target.value); setFileMeta(''); setPreview(null); }}
             placeholder=${t(locale, 'io.pasteCsv')} aria-label=${t(locale, 'io.importTitle')}></textarea>
         <div style="margin-top:8px">
-            <label class="muted" style="font-size:12px">${t(locale, 'io.chooseFile')}
-                <input type="file" accept=".csv,.json,text/csv,application/json" onChange=${onFile} style="font-size:12px" />
+            <label class="muted" style="font-size:var(--fs-sm)">${t(locale, 'io.chooseFile')}
+                <input type="file" accept=".csv,.json,text/csv,application/json" onChange=${onFile} style="font-size:var(--fs-sm)" />
             </label>
         </div>
-        ${fileMeta && html`<p class="muted" style="font-size:12px; margin:4px 0 0">${fileMeta}</p>`}
+        ${fileMeta && html`<p class="muted" style="font-size:var(--fs-sm); margin:4px 0 0">${fileMeta}</p>`}
         <div class="io-actions" style="margin-top:8px">
             <button class="btn-sm" onClick=${doPreview} disabled=${!text.trim()}>${t(locale, 'io.confirmImport')}</button>
             <button class="btn-ghost btn-sm" onClick=${() => { setText(''); setFileMeta(''); setPreview(null); setStatus(''); }}>${t(locale, 'io.cancel')}</button>
         </div>
         ${preview && html`<div class="io-preview">
-            <p class="muted" style="font-size:13px">${t(locale, 'io.validRows', { valid: preview.entries.length, errors: preview.errors.length })}</p>
+            <p class="muted" style="font-size:var(--fs-sm)">${t(locale, 'io.validRows', { valid: preview.entries.length, errors: preview.errors.length })}</p>
             ${preview.errors.length > 0 && html`<ul class="io-errors" role="alert">
                 ${preview.errors.slice(0, 8).map(e => html`<li>${errorText(e)}</li>`)}
             </ul>`}
             ${!preview.errors.length && preview.entries.length > 0 && html`<button class="btn-sm" onClick=${doConfirm}>${t(locale, 'io.confirmImport')} (${preview.entries.length})</button>`}
         </div>`}
         ${status && html`<p class="io-status">${status}</p>`}
-    </div>`;
+    </details>`;
 }

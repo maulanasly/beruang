@@ -2,6 +2,7 @@ import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { loadLedgers, saveLedgers, saveEntries, SAMPLE_MF } from '../store.js';
 import { calculateReturns } from '../api.js';
 import { t } from '../i18n.js';
+import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink, normalizeLedgerEntries, calcSnapshot } from '../share.js';
 import { LedgerTable, SummaryCards } from './AssetForm.js';
 import { LedgerIo } from './LedgerIo.js';
@@ -88,13 +89,13 @@ export function MutualFunds({ settings }) {
     const stale = !!result?.calcSnapshot && calcSnapshot('mutual-funds', entries) !== result.calcSnapshot;
     return html`<div>
         <${Crumbs} locale=${locale} currentKey="nav.mutualFunds" />
-        <div class="page-head"><h1>${t(locale, 'nav.mutualFunds')}</h1><p class="muted">${t(locale, 'calc.mfSubtitle')} <${InfoTip} locale=${locale} tipKey="glossary.moM" /> <${InfoTip} locale=${locale} tipKey="glossary.xirr" /></p></div>
+        <div class="page-head"><h1>${t(locale, 'nav.mutualFunds')}</h1><p class="muted">${t(locale, 'calc.mfSubtitle')} <${InfoTip} locale=${locale} tipKey="glossary.xirr" /></p></div>
         <${HowTo} locale=${locale} startOpen=${!result} steps=${[t(locale,'howto.mf1'), t(locale,'howto.mf2'), t(locale,'howto.mf3')]} />
         <div class="card">
             ${entries.map((e,idx)=> html`<div class="entry-grid" style="--cols:3">
                 <label>${t(locale, 'form.date')} <input type="date" value=${e.date} onInput=${ev=>updateRow(idx,'date',ev.target.value)} /></label>
-                <label>${t(locale, 'form.installmentAmount')} <input type="number" value=${e.installment_amount} onInput=${ev=>updateRow(idx,'installment_amount',ev.target.value)} /></label>
-                <label>${t(locale, 'form.currentValue')} <input type="number" value=${e.current_value} onInput=${ev=>updateRow(idx,'current_value',ev.target.value)} /></label>
+                <label>${t(locale, 'form.installmentAmount')} <${AmountInput} locale=${locale} value=${e.installment_amount} onInput=${ev=>updateRow(idx,'installment_amount',ev.target.value)} /></label>
+                <label>${t(locale, 'form.currentValue')} <${AmountInput} locale=${locale} value=${e.current_value} onInput=${ev=>updateRow(idx,'current_value',ev.target.value)} /></label>
                 <button class="btn-ghost btn-sm" onClick=${()=>removeRow(idx)}>${t(locale, 'common.remove')}</button>
             </div>`)}
             <button class="btn-ghost" onClick=${addRow}>${t(locale, 'common.addRow')}</button>
@@ -106,11 +107,10 @@ export function MutualFunds({ settings }) {
             <${ResultStatus} locale=${locale} stale=${stale} />
             ${error && html`<p style="color:var(--danger)" role="alert">${error}</p>`}
         </div>
-        <${LedgerIo} asset="mutual-funds" entries=${entries} locale=${locale} onImport=${importRows} />
         ${result && html`<${ResultsSection} locale=${locale} stale=${stale}>
             <${MomentumKpi} ledger=${result.ledger} summary=${result.summary} asset="mutual-funds" settings=${settings} />
             <${AssetChart} ledger=${result.ledger} asset="mutual-funds" settings=${settings} />
-            <${SummaryCards} summary=${result.summary} settings=${settings} />
+            <${SummaryCards} summary=${result.summary} settings=${settings} omit=${['xirr']} />
             <${LedgerTable} rows=${result.ledger} settings=${settings} columns=${[
                 {key:'date', label:t(locale, 'column.date')},
                 {key:'installment_amount', label:t(locale, 'column.installment'), fmt:'currency'},
@@ -119,6 +119,7 @@ export function MutualFunds({ settings }) {
                 {key:'mom_return', label:t(locale, 'column.momReturn'), fmt:'percent'},
             ]} />
         </${ResultsSection}>`}
+        <${LedgerIo} asset="mutual-funds" entries=${entries} locale=${locale} onImport=${importRows} />
         <${RelatedCalcs} current="mutual-funds" settings=${settings} />
     </div>`;
 }

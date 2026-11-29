@@ -2,6 +2,7 @@ import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { debtPayoffComparison } from '../api.js';
 import { formatCurrency, formatCompactCurrency } from '../utils.js';
 import { t } from '../i18n.js';
+import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink } from '../share.js';
 import { HowTo } from './HowTo.js';
 import { Crumbs } from './Crumbs.js';
@@ -103,9 +104,9 @@ export function DebtPayoff({ settings }) {
     function planCards(plan, color) {
         return html`<div class="card">
             <div class="smallcaps" style=${`color:${color}`}>${t(locale, plan.strategy === 'avalanche' ? 'debt.avalanche' : 'debt.snowball')}</div>
-            <div class="amount" style="font-size:15px">${t(locale, 'debt.monthsFree', { months: plan.total_months })}</div>
-            <div class="muted" style="font-size:13px; margin-top:4px">${t(locale, 'debt.planInterest')} <span class="num" title=${full(plan.total_interest)}>${cc(plan.total_interest)}</span> · ${t(locale, 'debt.firstWin', { month: plan.first_win_month })}</div>
-            <div style="display:grid; gap:4px; margin-top:8px; font-size:13px">
+            <div class="amount" style="font-size:var(--fs-md)">${t(locale, 'debt.monthsFree', { months: plan.total_months })}</div>
+            <div class="muted" style="font-size:var(--fs-sm); margin-top:4px">${t(locale, 'debt.planInterest')} <span class="num" title=${full(plan.total_interest)}>${cc(plan.total_interest)}</span> · ${t(locale, 'debt.firstWin', { month: plan.first_win_month })}</div>
+            <div style="display:grid; gap:4px; margin-top:8px; font-size:var(--fs-sm)">
                 ${plan.debts.map(d => html`<div style="display:flex; justify-content:space-between; gap:8px"><span>${d.name}</span><span class="num">M${d.payoff_month} · <span title=${full(d.interest_paid)}>${cc(d.interest_paid)}</span></span></div>`)}
             </div>
         </div>`;
@@ -118,7 +119,7 @@ export function DebtPayoff({ settings }) {
         <div class="card">
             ${debts.map((d, i) => html`<div class="deposit-row">
                 <div class="deposit-row__head">
-                    <strong style="font-size:13px">${t(locale, 'debt.debtN', { n: i + 1 })}</strong>
+                    <strong style="font-size:var(--fs-sm)">${t(locale, 'debt.debtN', { n: i + 1 })}</strong>
                     ${debts.length > 1 && html`<button type="button" class="btn-ghost btn-sm" onClick=${() => removeDebt(i)}>${t(locale, 'common.remove')}</button>`}
                 </div>
                 <div class="entry-grid" style="--cols:3">
@@ -126,7 +127,7 @@ export function DebtPayoff({ settings }) {
                         <input type="text" maxlength="64" value=${d.name} onInput=${e => setDebt(i, 'name', e.target.value)} placeholder=${t(locale, 'debt.debtNamePh')} />
                     </label>
                     <label>${t(locale, 'debt.balance')}
-                        <input type="number" min="0" value=${d.balance} onInput=${e => setDebt(i, 'balance', e.target.value)} />
+                        <${AmountInput} locale=${locale} value=${d.balance} onInput=${e => setDebt(i, 'balance', e.target.value)} />
                     </label>
                     <label>${t(locale, 'debt.annualRate')}
                         <input type="number" min="0" max="100" step="any" value=${d.annual_rate} onInput=${e => setDebt(i, 'annual_rate', e.target.value)} />
@@ -142,7 +143,7 @@ export function DebtPayoff({ settings }) {
                             <input type="number" min="1" max="360" value=${d.tenor_months} onInput=${e => setDebt(i, 'tenor_months', e.target.value)} />
                         </label>`
                         : html`<label>${t(locale, 'debt.minPayment')}
-                            <input type="number" min="0" value=${d.min_payment} onInput=${e => setDebt(i, 'min_payment', e.target.value)} />
+                            <${AmountInput} locale=${locale} value=${d.min_payment} onInput=${e => setDebt(i, 'min_payment', e.target.value)} />
                         </label>`}
                 </div>
             </div>`)}
@@ -151,7 +152,7 @@ export function DebtPayoff({ settings }) {
             </div>
             <div class="entry-grid" style="--cols:3; margin-top:8px">
                 <label>${t(locale, 'debt.extraPayment')}
-                    <input type="number" min="0" value=${extra} onInput=${e => setExtra(e.target.value)} />
+                    <${AmountInput} locale=${locale} value=${extra} onInput=${e => setExtra(e.target.value)} />
                 </label>
             </div>
             <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap">
@@ -165,8 +166,8 @@ export function DebtPayoff({ settings }) {
             <h2 id="results-heading" class="results-heading" tabindex="-1">${t(locale, 'results.title')}</h2>
             <${ResultStatus} locale=${locale} stale=${stale} />
             ${v && html`<div class="card" style=${`border-left:4px solid ${v.tone}`}>
-                <div class="amount" style=${`font-size:17px; color:${v.tone}`}>${v.text}</div>
-                <div class="muted" style="font-size:13px; margin-top:4px">${v.sub}</div>
+                <div class="amount" style=${`font-size:var(--fs-lg); color:${v.tone}`}>${v.text}</div>
+                <div class="muted" style="font-size:var(--fs-sm); margin-top:4px">${v.sub}</div>
             </div>`}
             <div class="summary-cards">
                 ${planCards(result.avalanche, 'var(--chart-blue)')}

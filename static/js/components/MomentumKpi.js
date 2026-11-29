@@ -25,6 +25,8 @@ export function MomentumKpi({ ledger, summary, asset, settings }) {
     const twr = annualize(chainLink(returns), rows[0]?.date, rows[rows.length - 1]?.date);
     const sum = summary || {};
     const dateLabel = t(locale, 'kpi.latestEntryDate');
+    // A dash with no reason reads as broken; say what is missing instead.
+    const twrText = twr == null ? html`<span class="muted kpi-na">${t(locale, 'kpi.notEnoughData')}</span>` : fmt('xirr', twr);
 
     let cards;
     if (asset === 'term-deposits') {
@@ -32,7 +34,7 @@ export function MomentumKpi({ ledger, summary, asset, settings }) {
             { label: dateLabel, value: fmt('date', latest.date) },
             { label: t(locale, 'kpi.latestProratedInterest'), value: fmt('prorated_interest', latest.prorated_interest), hint: 'glossary.prorated' },
             { label: t(locale, 'kpi.currentApy'), value: fmt('apy', sum.apy), hint: 'glossary.apy' },
-            { label: t(locale, 'kpi.latestTwr'), value: fmt('xirr', twr), hint: 'glossary.twr' },
+            { label: t(locale, 'kpi.latestTwr'), value: twrText, hint: 'glossary.twr' },
         ];
     } else if (asset === 'stocks') {
         cards = [
@@ -40,24 +42,24 @@ export function MomentumKpi({ ledger, summary, asset, settings }) {
             { label: t(locale, 'kpi.latestMom'), value: fmt('mom_return', latest.mom_return), hint: 'glossary.moM' },
             { label: t(locale, 'kpi.latestRoi'), value: fmt('roi', sum.roi), hint: 'glossary.roi' },
             { label: t(locale, 'kpi.latestXirr'), value: fmt('xirr', sum.xirr), hint: 'glossary.xirr' },
-            { label: t(locale, 'kpi.latestAnnualDividend'), value: fmt('estimated_annual_dividend', sum.estimated_annual_dividend), hint: 'glossary.dividendYield' },
-            { label: t(locale, 'kpi.latestTwr'), value: fmt('xirr', twr), hint: 'glossary.twr' },
+            ...(sum.estimated_annual_dividend != null ? [{ label: t(locale, 'kpi.latestAnnualDividend'), value: fmt('estimated_annual_dividend', sum.estimated_annual_dividend), hint: 'glossary.dividendYield' }] : []),
+            { label: t(locale, 'kpi.latestTwr'), value: twrText, hint: 'glossary.twr' },
         ];
     } else {
         cards = [
             { label: dateLabel, value: fmt('date', latest.date) },
             { label: t(locale, 'kpi.latestMom'), value: fmt('mom_return', latest.mom_return), hint: 'glossary.moM' },
             { label: t(locale, 'kpi.latestXirr'), value: fmt('xirr', sum.xirr), hint: 'glossary.xirr' },
-            { label: t(locale, 'kpi.latestTwr'), value: fmt('xirr', twr), hint: 'glossary.twr' },
+            { label: t(locale, 'kpi.latestTwr'), value: twrText, hint: 'glossary.twr' },
         ];
     }
 
     return html`<section class="card">
-        <p class="muted" style="font-size:12px; margin:0 0 8px">${t(locale, 'kpi.thisMonthUpdate')}</p>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px">
-            ${cards.map(c => html`<article class="card" style="margin:0; padding:8px 10px">
-                <p class="smallcaps" style="margin:0 0 4px">${c.label} ${c.hint ? html`<${InfoTip} locale=${locale} tipKey=${c.hint} />` : ''}</p>
-                <p style="margin:0; font-size:16px; font-weight:600">${c.value}</p>
+        <h3 class="smallcaps kpi-strip__title">${t(locale, 'kpi.thisMonthUpdate')}</h3>
+        <div class="kpi-strip">
+            ${cards.map(c => html`<article class="kpi-strip__item">
+                <p class="smallcaps">${c.label} ${c.hint ? html`<${InfoTip} locale=${locale} tipKey=${c.hint} />` : ''}</p>
+                <p class="kpi-strip__value">${c.value}</p>
             </article>`)}
         </div>
     </section>`;

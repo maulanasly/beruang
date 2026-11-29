@@ -4,7 +4,7 @@ import { navigate } from '../router.js';
 import { SAMPLE_MF, SAMPLE_STOCKS, SAMPLE_TD } from '../store.js';
 import { buildShareUrl } from '../share.js';
 import { HeroCalc } from './HeroCalc.js';
-import { StatStrip, ConceptBand } from './HomeVisuals.js';
+import { ConceptBand } from './HomeVisuals.js';
 import { CaseIcon } from './Icons.js';
 
 // One canonical discovery surface: grouped rows, one per calculator.
@@ -96,18 +96,17 @@ const FAQS = [
     ['faq-start', 'home.faq5q', 'home.faq5a'],
 ];
 
+// The whole row opens the worked example (stretched link); "Start blank"
+// is the one quiet secondary path. Nine filled pills flattened hierarchy.
 function calcRow(item, go, goUrl, locale) {
     const url = buildShareUrl(item.route, item.sample());
     return html`<div class="calc-index__row">
         <span class="calc-index__icon"><${CaseIcon} kind=${item.route} /></span>
         <div class="calc-index__body">
-            <h3 class="calc-index__title">${t(locale, item.titleKey)}</h3>
+            <h3 class="calc-index__title"><a class="calc-index__link" href=${url} onClick=${e => goUrl(e, url)}>${t(locale, item.titleKey)}<span class="visually-hidden">: ${t(locale, 'home.cardOpenSample')}</span></a></h3>
             <span class="muted calc-index__desc">${t(locale, item.descKey)}</span>
         </div>
-        <div class="calc-index__actions">
-            <a class="calc-index__sample" href=${url} onClick=${e => goUrl(e, url)}>${t(locale, 'home.cardOpenSample')}</a>
-            <a class="calc-index__blank" href=${item.path} onClick=${e => go(e, item.path)}>${t(locale, 'home.cardOpenBlank')}</a>
-        </div>
+        <a class="calc-index__blank" href=${item.path} onClick=${e => go(e, item.path)}>${t(locale, 'home.cardOpenBlank')}<span class="visually-hidden">: ${t(locale, item.titleKey)}</span></a>
     </div>`;
 }
 
@@ -125,8 +124,9 @@ export function Landing({ settings }) {
         const u = new URL(url, window.location.origin);
         navigate(u.pathname + u.search);
     };
-    // Design read: retail-investing homepage in a calm ledger language,
-    // ENERGY 1 / RHYTHM 2 / MOTION 1; calculation is primary, browsing secondary.
+    // Design read: calm ledger language, ENERGY 1 / RHYTHM 1 / MOTION 1.
+    // One focal point: a single navy masthead holding both the question and
+    // the quick calculation that answers it.
     return html`<div>
         <section class="home-top">
             <div class="masthead__copy home-top__copy">
@@ -137,17 +137,14 @@ export function Landing({ settings }) {
                     <a class="masthead__cta-link" href="#calculator-index">${t(locale, 'home.ctaBrowse')}</a>
                 </div>
             </div>
-
             <div class="home-top__visual">
                 <${HeroCalc} settings=${settings} />
             </div>
-
         </section>
-
-        <${StatStrip} settings=${settings} />
 
         <section class="card calc-index" id="calculator-index" aria-label=${t(locale, 'home.calcsLabel')}>
             <h2 class="calc-index__heading">${t(locale, 'home.calcsLabel')}</h2>
+            <p class="muted calc-index__hint">${t(locale, 'home.calcsHint')}</p>
             ${GROUPS.map(g => html`<div class="calc-index__group">
                 <h3 class="smallcaps calc-index__group-label">${t(locale, g.labelKey)}</h3>
                 ${g.items.map(it => calcRow(it, go, goUrl, locale))}
@@ -164,17 +161,17 @@ export function Landing({ settings }) {
             <div class="faq-list">
                 ${FAQS.map(([id, q, a]) => html`<details class="faq" id=${id}>
                     <summary>${t(locale, q)}</summary>
-                    <p class="muted" style="font-size:13px">${t(locale, a)}</p>
+                    <p class="muted" style="font-size:var(--fs-sm)">${t(locale, a)}</p>
                 </details>`)}
             </div>
             <details class="method" id="method">
                 <summary>${t(locale, 'method.title')}</summary>
-                <p class="muted" style="font-size:13px; margin:8px 0 6px">${t(locale, 'method.xirr')}</p>
-                <p class="muted" style="font-size:13px; margin:0 0 6px">${t(locale, 'method.adjClose')}</p>
-                <p class="muted" style="font-size:13px; margin:0 0 6px">${t(locale, 'method.flat')}</p>
-                <p class="muted" style="font-size:13px; margin:0 0 6px">${t(locale, 'method.wealth')}</p>
-                <p class="muted" style="font-size:13px; margin:0 0 6px">${t(locale, 'method.retire')}</p>
-                <p class="muted" style="font-size:13px; margin:0">${t(locale, 'method.disclaimer')}</p>
+                <p class="muted" style="font-size:var(--fs-sm); margin:8px 0 6px">${t(locale, 'method.xirr')}</p>
+                <p class="muted" style="font-size:var(--fs-sm); margin:0 0 6px">${t(locale, 'method.adjClose')}</p>
+                <p class="muted" style="font-size:var(--fs-sm); margin:0 0 6px">${t(locale, 'method.flat')}</p>
+                <p class="muted" style="font-size:var(--fs-sm); margin:0 0 6px">${t(locale, 'method.wealth')}</p>
+                <p class="muted" style="font-size:var(--fs-sm); margin:0 0 6px">${t(locale, 'method.retire')}</p>
+                <p class="muted" style="font-size:var(--fs-sm); margin:0">${t(locale, 'method.disclaimer')}</p>
             </details>
         </section>
     </div>`;

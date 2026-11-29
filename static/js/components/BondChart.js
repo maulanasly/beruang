@@ -1,4 +1,5 @@
 import { html } from '../vendor/preact-htm-signals.js';
+import { useChartWidth } from '../chartWidth.js';
 import { t } from '../i18n.js';
 import { formatCurrency, formatCompactCurrency } from '../utils.js';
 
@@ -6,6 +7,7 @@ import { formatCurrency, formatCompactCurrency } from '../utils.js';
 // toward the flat total-received line over the bond tenor. Same SVG
 // pattern as RetireChart.js (no npm).
 export function BondChart({ schedule, totalReceived, settings }) {
+    const chartW = useChartWidth();
     const locale = settings.locale;
     const rows = Array.isArray(schedule) ? schedule : [];
     if (rows.length < 2) return html``;
@@ -15,7 +17,7 @@ export function BondChart({ schedule, totalReceived, settings }) {
     const cumLabel = t(locale, 'bonds.chartCum');
     const targetLabel = t(locale, 'bonds.chartTarget');
 
-    const w = 640, h = 220, padL = 56, padR = 12, padT = 12, padB = 28;
+    const w = chartW, h = 220, padL = 56, padR = 12, padT = 12, padB = 28;
     const plotW = w - padL - padR, plotH = h - padT - padB;
     const max = Math.max(...cum, ...target, 1);
     const x = i => padL + (i / Math.max(rows.length - 1, 1)) * plotW;
@@ -28,7 +30,7 @@ export function BondChart({ schedule, totalReceived, settings }) {
     const svgLabel = `${t(locale, 'bonds.chartTitle')}: ${cumLabel} vs ${targetLabel}`;
     return html`<div class="card">
         <div class="smallcaps">${t(locale, 'bonds.chartTitle')}</div>
-        <svg viewBox="0 0 ${w} ${h}" width="100%" height="220" role="img" aria-label=${svgLabel} style="background:var(--surface);border:1px solid var(--hairline);border-radius:10px; margin-top:8px">
+        <svg viewBox="0 0 ${w} ${h}" width="100%" class="chart-svg" role="img" aria-label=${svgLabel} style="background:var(--surface);border:1px solid var(--hairline);border-radius:10px; margin-top:8px">
             <title>${svgLabel}</title>
             ${yTicks.map(v => html`<g>
                 <line x1=${padL} y1=${y(v)} x2=${w - padR} y2=${y(v)} style="stroke:var(--chart-grid)" stroke-width="1" stroke-dasharray="3 4" />
@@ -40,8 +42,8 @@ export function BondChart({ schedule, totalReceived, settings }) {
                 ? html`<text x=${x(i)} y=${h - 8} font-size="9" text-anchor="middle" style="fill:var(--chart-tick)">M${r.month}</text>`
                 : '')}
         </svg>
-        <div class="muted" style="font-size:12px; margin-top:4px">
-            <span style="color:var(--chart-blue)">— ${cumLabel}</span> ·
+        <div class="muted chart-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-blue)"></span>${cumLabel}</span>
             <span style="color:var(--chart-tick)">- - ${targetLabel}</span> ·
             ${targetLabel} <span title=${formatCurrency(Number(totalReceived) || 0, locale, settings.currency)}>${formatCompactCurrency(Number(totalReceived) || 0, locale, settings.currency)}</span>
         </div>

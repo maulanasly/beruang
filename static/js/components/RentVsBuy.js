@@ -2,6 +2,7 @@ import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { rentBuyComparison } from '../api.js';
 import { formatCurrency, formatCompactCurrency } from '../utils.js';
 import { t } from '../i18n.js';
+import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink } from '../share.js';
 import { HowTo } from './HowTo.js';
 import { Crumbs } from './Crumbs.js';
@@ -216,7 +217,7 @@ export function RentVsBuy({ settings }) {
             // Toggle lives on the label line and there is no extra hint
             // row, so this cell keeps the exact same height as every other
             // input cell and the grid stays symmetric.
-            const seg = 'padding:2px 8px; font-size:11px; font-weight:600; line-height:1.4;';
+            const seg = 'padding:2px 8px; font-size:var(--fs-xs); font-weight:600; line-height:1.4;';
             return html`<label>
                 <span style="display:flex; align-items:center; justify-content:space-between; gap:6px">
                     <span>${t(locale, LABELS[key])}</span>
@@ -232,11 +233,13 @@ export function RentVsBuy({ settings }) {
                     ? html`<select value=${form.dp_percent} onChange=${(e) => set('dp_percent', e.target.value)}>
                             ${pcts.map((v) => html`<option value=${v}>${v}%</option>`)}
                         </select>`
-                    : html`<input type="number" min="0" value=${form.down_payment} onInput=${(e) => set('down_payment', e.target.value)} />`}
+                    : html`<${AmountInput} locale=${locale} value=${form.down_payment} onInput=${(e) => set('down_payment', e.target.value)} />`}
             </label>`;
         }
         return html`<label>${t(locale, LABELS[key])}
-            <input type="number" min="0" max=${RATE_FIELDS.includes(key) ? '100' : undefined} step="any" value=${form[key]} onInput=${(e) => set(key, e.target.value)} />
+            ${RATE_FIELDS.includes(key)
+                ? html`<input type="number" min="0" max="100" step="any" value=${form[key]} onInput=${(e) => set(key, e.target.value)} />`
+                : html`<${AmountInput} locale=${locale} value=${form[key]} onInput=${(e) => set(key, e.target.value)} />`}
         </label>`;
     }
 
@@ -276,10 +279,10 @@ export function RentVsBuy({ settings }) {
         const ab = share != null ? affordBand(share) : null;
         return html`<div class="card">
             <div class="smallcaps">${t(locale, 'rentbuy.sigTitle')}</div>
-            <div style="display:grid; gap:8px; margin-top:8px; font-size:13px">
-                <div style="display:flex; justify-content:space-between; gap:8px"><span>${t(locale, 'rentbuy.sigPriceToRent')}</span><span class="num">${result.price_to_rent == null ? '—' : `${result.price_to_rent.toFixed(1)}× · ${(100 / result.price_to_rent).toFixed(1)}% ${t(locale, 'rentbuy.sigYield')}`}
+            <div style="display:grid; gap:8px; margin-top:8px; font-size:var(--fs-sm)">
+                <div style="display:flex; justify-content:space-between; gap:8px"><span>${t(locale, 'rentbuy.sigPriceToRent')}</span><span class="num">${result.price_to_rent == null ? '-' : `${result.price_to_rent.toFixed(1)}× · ${(100 / result.price_to_rent).toFixed(1)}% ${t(locale, 'rentbuy.sigYield')}`}
                     ${band && html`<span style=${`color:${band.color}; font-weight:700`}> · ${t(locale, band.key)}</span>`}</span></div>
-                <div style="display:flex; justify-content:space-between; gap:8px"><span>${t(locale, 'rentbuy.sigPaymentToRent')}</span><span class="num">${result.payment_to_rent == null ? '—' : `${result.payment_to_rent.toFixed(2)}×`}</span></div>
+                <div style="display:flex; justify-content:space-between; gap:8px"><span>${t(locale, 'rentbuy.sigPaymentToRent')}</span><span class="num">${result.payment_to_rent == null ? '-' : `${result.payment_to_rent.toFixed(2)}×`}</span></div>
                 <div>${requiredLine()}</div>
                 <div>${maxInvestLine()}</div>
                 ${rec !== 0 && html`<div>${rec == null ? t(locale, 'rentbuy.sigClosingNever') : t(locale, 'rentbuy.sigClosing', { years: rec })}</div>`}
@@ -289,7 +292,7 @@ export function RentVsBuy({ settings }) {
                     <div style="display:flex; justify-content:space-between; gap:8px"><span>${t(locale, 'rentbuy.sigAfford')}</span><span class="num" style=${`color:${ab.color}; font-weight:700`}>${(share * 100).toFixed(0)}% · ${t(locale, ab.key)}</span></div>
                     <div style="height:10px; border-radius:999px; background:var(--chart-track); overflow:hidden; margin-top:4px"><div style="height:100%; width:${Math.min(share * 100, 100).toFixed(1)}%; background:${ab.color}"></div></div>
                 </div>`}
-                <div class="muted" style="font-size:12px">${t(locale, 'rentbuy.method')}</div>
+                <div class="muted" style="font-size:var(--fs-sm)">${t(locale, 'rentbuy.method')}</div>
             </div>
         </div>`;
     }
@@ -336,7 +339,7 @@ export function RentVsBuy({ settings }) {
             ${group('rentbuy.groupFinancing', GROUP_FINANCING)}
             ${group('rentbuy.groupMonthly', GROUP_MONTHLY)}
             <details style="margin-top:12px">
-                <summary style="cursor:pointer; font-size:13px">${t(locale, 'rentbuy.groupMarket')}</summary>
+                <summary style="cursor:pointer; font-size:var(--fs-sm)">${t(locale, 'rentbuy.groupMarket')}</summary>
                 <div class="entry-grid" style="--cols:3; margin-top:8px">
                     ${GROUP_MARKET.map(numberField)}
                 </div>
@@ -352,37 +355,37 @@ export function RentVsBuy({ settings }) {
             <h2 id="results-heading" class="results-heading" tabindex="-1">${t(locale, 'results.title')}</h2>
             <${ResultStatus} locale=${locale} stale=${stale} />
             ${v && html`<div class="card" style=${`border-left:4px solid ${v.tone}`}>
-                <div class="amount" style=${`font-size:17px; color:${v.tone}`}>${v.text}</div>
-                ${why && html`<div style="font-size:13px; margin-top:4px">${why}</div>`}
-                ${v.sub && html`<div class="muted" style="font-size:13px; margin-top:4px">${v.sub}</div>`}
-                ${flip && html`<div class="muted" style="font-size:13px; margin-top:4px">${flip}</div>`}
+                <div class="amount" style=${`font-size:var(--fs-lg); color:${v.tone}`}>${v.text}</div>
+                ${why && html`<div style="font-size:var(--fs-sm); margin-top:4px">${why}</div>`}
+                ${v.sub && html`<div class="muted" style="font-size:var(--fs-sm); margin-top:4px">${v.sub}</div>`}
+                ${flip && html`<div class="muted" style="font-size:var(--fs-sm); margin-top:4px">${flip}</div>`}
             </div>`}
             <${signalsPanel} />
             <div class="summary-cards">
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.monthlyBuy')}</div><div class="amount" title=${full(result.monthly_buy)}>${cc(result.monthly_buy)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.monthlyRent')}</div><div class="amount" title=${full(result.monthly_rent)}>${cc(result.monthly_rent)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.saving')}</div><div class="amount" title=${full(result.monthly_saving)} style="color:${result.monthly_saving >= 0 ? 'var(--success)' : 'var(--danger)'}">${result.monthly_saving >= 0 ? '▲ ' : '▼ '}${cc(result.monthly_saving)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.upfront')}</div><div class="amount" title=${full(result.upfront_buy)} style="font-size:15px">${cc(result.upfront_buy)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.cashPayback')} <${InfoTip} locale=${locale} tipKey="glossary.roi" /></div><div class="amount" style="font-size:15px">${result.break_even_months == null ? t(locale, 'rentbuy.breakEvenNever') : result.break_even_months === 0 ? t(locale, 'rentbuy.verdictBuyNow') : t(locale, 'rentbuy.breakEvenMonths', { months: result.break_even_months })}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.wealthCrossover')}</div><div class="amount" style="font-size:15px">${result.net_worth_break_even_year == null ? t(locale, 'rentbuy.sensNever') : `Y${result.net_worth_break_even_year}`}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.upfront')}</div><div class="amount" title=${full(result.upfront_buy)} style="font-size:var(--fs-md)">${cc(result.upfront_buy)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.cashPayback')} <${InfoTip} locale=${locale} tipKey="glossary.roi" /></div><div class="amount" style="font-size:var(--fs-md)">${result.break_even_months == null ? t(locale, 'rentbuy.breakEvenNever') : result.break_even_months === 0 ? t(locale, 'rentbuy.verdictBuyNow') : t(locale, 'rentbuy.breakEvenMonths', { months: result.break_even_months })}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.wealthCrossover')}</div><div class="amount" style="font-size:var(--fs-md)">${result.net_worth_break_even_year == null ? t(locale, 'rentbuy.sensNever') : `Y${result.net_worth_break_even_year}`}</div></div>
             </div>
             <details>
-                <summary style="cursor:pointer; font-size:13px">${t(locale, 'rentbuy.cashDetails')}</summary>
+                <summary style="cursor:pointer; font-size:var(--fs-sm)">${t(locale, 'rentbuy.cashDetails')}</summary>
                 <div style="margin-top:8px"><${RentBuyChart} schedule=${result.schedule} breakEvenMonths=${result.break_even_months} settings=${settings} /></div>
             </details>
-            <div class="muted" style="font-size:12px; margin:4px 0 12px">${t(locale, 'rentbuy.nwCaption')}</div>
+            <div class="muted" style="font-size:var(--fs-sm); margin:4px 0 12px">${t(locale, 'rentbuy.nwCaption')}</div>
             <${NetWorthChart} schedule=${result.schedule} breakEvenYear=${result.net_worth_break_even_year} settings=${settings} />
             <div class="summary-cards">
-                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.interestPaid')}</div><div class="amount" title=${full(result.total_interest_paid)} style="font-size:15px">${cc(result.total_interest_paid)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.buyerNw')}</div><div class="amount" title=${full(result.end_buyer_net_worth)} style="font-size:15px">${cc(result.end_buyer_net_worth)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.renterNw')}</div><div class="amount" title=${full(result.end_renter_net_worth)} style="font-size:15px">${cc(result.end_renter_net_worth)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.netAdvantage')}</div><div class="amount" title=${full(adv)} style="font-size:15px; color:${adv >= 0 ? 'var(--success)' : 'var(--danger)'}">${adv >= 0 ? '▲ ' : '▼ '}${cc(adv)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.interestPaid')}</div><div class="amount" title=${full(result.total_interest_paid)} style="font-size:var(--fs-md)">${cc(result.total_interest_paid)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.buyerNw')}</div><div class="amount" title=${full(result.end_buyer_net_worth)} style="font-size:var(--fs-md)">${cc(result.end_buyer_net_worth)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.renterNw')}</div><div class="amount" title=${full(result.end_renter_net_worth)} style="font-size:var(--fs-md)">${cc(result.end_renter_net_worth)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.netAdvantage')}</div><div class="amount" title=${full(adv)} style="font-size:var(--fs-md); color:${adv >= 0 ? 'var(--success)' : 'var(--danger)'}">${adv >= 0 ? '▲ ' : '▼ '}${cc(adv)}</div></div>
             </div>
             ${Array.isArray(result.sensitivity) && result.sensitivity.length > 0 && html`<div class="card">
                 <div class="smallcaps">${t(locale, 'rentbuy.sensTitle')}</div>
-                <div class="muted" style="font-size:12px; margin-top:4px">${t(locale, 'rentbuy.sensCaption')}</div>
+                <div class="muted" style="font-size:var(--fs-sm); margin-top:4px">${t(locale, 'rentbuy.sensCaption')}</div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px">
-                    ${result.sensitivity.map((pt) => html`<span style="display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; background:var(--chart-track); white-space:nowrap">
+                    ${result.sensitivity.map((pt) => html`<span style="display:inline-block; padding:2px 10px; border-radius:999px; font-size:var(--fs-sm); background:var(--chart-track); white-space:nowrap">
                         ${(pt.appreciation * 100).toFixed(0)}%: ${pt.break_even_year == null ? t(locale, 'rentbuy.sensNever') : `Y${pt.break_even_year}`}
                     </span>`)}
                 </div>
