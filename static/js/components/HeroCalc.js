@@ -1,7 +1,8 @@
 import { html, useState } from '../vendor/preact-htm-signals.js';
 import { calculateReturns } from '../api.js';
-import { formatPercent } from '../utils.js';
+import { formatRate } from '../utils.js';
 import { t } from '../i18n.js';
+import { AmountInput } from './AmountInput.js';
 import { navigate } from '../router.js';
 import { encodeShareState } from '../share.js';
 
@@ -38,7 +39,8 @@ export function HeroCalc({ settings }) {
         setLoading(true); setError(''); setXirr(null);
         try {
             const data = await calculateReturns('mutual-funds', { entries: buildEntries() });
-            setXirr(data.summary.xirr);
+            // No solvable rate is still an answer: show "Not meaningful", not silence.
+            setXirr(data.summary.xirr ?? Infinity);
         } catch (e) { setError(e.detail ? JSON.stringify(e.detail) : e.message); }
         finally { setLoading(false); }
     }
@@ -52,15 +54,15 @@ export function HeroCalc({ settings }) {
     return html`<div class="card hero-widget">
         <div class="smallcaps" style="margin-bottom:8px">${t(locale, 'home.heroWidgetTitle')}</div>
         <div class="entry-grid" style="--cols:3">
-            <label>${t(locale, 'home.heroWidgetMonthly')} (${currency}) <input type="number" min="0" inputmode="decimal" value=${monthly} onInput=${e=>setMonthly(e.target.value)} /></label>
+            <label>${t(locale, 'home.heroWidgetMonthly')} (${currency}) <${AmountInput} locale=${locale} value=${monthly} onInput=${e=>setMonthly(e.target.value)} /></label>
             <label>${t(locale, 'home.heroWidgetMonths')} <input type="number" min="2" max="120" value=${months} onInput=${e=>setMonths(e.target.value)} /></label>
-            <label>${t(locale, 'home.heroWidgetFinal')} (${currency}) <input type="number" min="0" inputmode="decimal" value=${finalValue} onInput=${e=>setFinalValue(e.target.value)} /></label>
+            <label>${t(locale, 'home.heroWidgetFinal')} (${currency}) <${AmountInput} locale=${locale} value=${finalValue} onInput=${e=>setFinalValue(e.target.value)} /></label>
         </div>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px">
             <button class="btn-sm" onClick=${onCount} disabled=${loading}>${loading ? t(locale, 'common.calculating') : t(locale, 'home.heroWidgetGo')}</button>
-            ${xirr != null && html`<strong class="amount" style="font-size:18px">${t(locale, 'home.heroWidgetResult')} ${formatPercent(xirr, locale)}</strong>
+            ${xirr != null && html`<strong class="amount" style="font-size:var(--fs-lg)">${t(locale, 'home.heroWidgetResult')} ${formatRate(xirr, locale)}</strong>
             <a href="/kalkulator/reksa-dana" onClick=${openFull}>${t(locale, 'home.heroWidgetOpen')}</a>`}
         </div>
-        ${error && html`<p style="color:var(--danger); font-size:13px" role="alert">${error}</p>`}
+        ${error && html`<p style="color:var(--danger); font-size:var(--fs-sm)" role="alert">${error}</p>`}
     </div>`;
 }

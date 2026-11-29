@@ -44,12 +44,12 @@ export function MaturityPanel({ summary, ledger, settings, onRollover }) {
             <${InfoTip} locale=${locale} tipKey="glossary.depositMaturity" />
         </div>
         ${open && (rows.length === 0
-            ? html`<p class="muted" style="font-size:13px">${t(locale, 'depositMaturity.noData')}</p>`
+            ? html`<p class="muted" style="font-size:var(--fs-sm)">${t(locale, 'depositMaturity.noData')}</p>`
             : html`<div>
                 <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px; margin:8px 0">
                     ${cards.map(c => html`<article class="card" style="margin:0; padding:8px 10px">
                         <p class="smallcaps" style="margin:0 0 4px">${c.label}</p>
-                        <p style="margin:0; font-size:15px; font-weight:600">${c.value}</p>
+                        <p style="margin:0; font-size:var(--fs-md); font-weight:600">${c.value}</p>
                     </article>`)}
                 </div>
                 <div class="ledger-table-wrap"><table>
@@ -70,7 +70,7 @@ export function MaturityPanel({ summary, ledger, settings, onRollover }) {
                             <td><span style=${chipStyle(row.maturity_status)}>${statusLabel(row.maturity_status)}</span></td>
                             <td class="num">${fmt('value', row.maturity_value)}</td>
                             <td class="num">${fmt('interest', row.accrued_interest)}</td>
-                            <td style="font-size:12px">${rolloverSuggestion(row)}
+                            <td style="font-size:var(--fs-sm)">${rolloverSuggestion(row)}
                                 ${row.maturity_status === 'matured' && onRollover && html`<div style="margin-top:6px"><button class="btn-sm" onClick=${() => onRollover(row)} aria-label=${`${t(locale, 'depositMaturity.rolloverAction')} ${row.maturity_date || ''}`}>${t(locale, 'depositMaturity.rolloverAction')}</button></div>`}
                             </td>
                         </tr>`)}
@@ -81,7 +81,7 @@ export function MaturityPanel({ summary, ledger, settings, onRollover }) {
 }
 
 function chipStyle(status) {
-    const base = 'display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; ';
+    const base = 'display:inline-block; padding:2px 8px; border-radius:999px; font-size:var(--fs-sm); ';
     return status === 'matured'
         ? base + 'background:var(--chip-danger-bg); color:var(--chip-danger-fg)'
         : base + 'background:var(--chip-success-bg); color:var(--chip-success-fg)';

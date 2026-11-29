@@ -2,6 +2,7 @@ import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { bondComparison } from '../api.js';
 import { formatCurrency, formatCompactCurrency, formatPercent } from '../utils.js';
 import { t } from '../i18n.js';
+import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink } from '../share.js';
 import { HowTo } from './HowTo.js';
 import { Crumbs } from './Crumbs.js';
@@ -86,7 +87,9 @@ export function Bonds({ settings }) {
         <div class="card">
             <div class="entry-grid" style="--cols:3">
                 ${FIELDS.map(([key, labelKey]) => html`<label>${t(locale, labelKey)}
-                    <input type="number" min="0" max=${RATE_FIELDS.includes(key) ? RATE_MAX[key] : undefined} step="any" value=${form[key]} onInput=${e => set(key, e.target.value)} />
+                    ${RATE_FIELDS.includes(key)
+                        ? html`<input type="number" min="0" max=${RATE_MAX[key]} step="any" value=${form[key]} onInput=${e => set(key, e.target.value)} />`
+                        : html`<${AmountInput} locale=${locale} value=${form[key]} onInput=${e => set(key, e.target.value)} />`}
                 </label>`)}
             </div>
             <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap">
@@ -100,16 +103,16 @@ export function Bonds({ settings }) {
             <h2 id="results-heading" class="results-heading" tabindex="-1">${t(locale, 'results.title')}</h2>
             <${ResultStatus} locale=${locale} stale=${stale} />
             <div class="card" style="border-left:4px solid var(--success)">
-                <div class="amount" style="font-size:17px; color:var(--success)">${t(locale, 'bonds.verdict', { monthly: full(result.monthly_coupon_net), ytm: (result.ytm_net_annual * 100).toFixed(2) })}</div>
-                <div class="muted" style="font-size:13px; margin-top:4px">${t(locale, 'bonds.method')}</div>
+                <div class="amount" style="font-size:var(--fs-lg); color:var(--success)">${t(locale, 'bonds.verdict', { monthly: full(result.monthly_coupon_net), ytm: (result.ytm_net_annual * 100).toFixed(2) })}</div>
+                <div class="muted" style="font-size:var(--fs-sm); margin-top:4px">${t(locale, 'bonds.method')}</div>
             </div>
             <div class="summary-cards">
                 <div class="card"><div class="smallcaps">${t(locale, 'bonds.couponNet')}</div><div class="amount" title=${full(result.monthly_coupon_net)}>${cc(result.monthly_coupon_net)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'bonds.totalCoupons')}</div><div class="amount" title=${full(result.total_coupon_net)} style="font-size:15px">${cc(result.total_coupon_net)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'bonds.capitalGain')}</div><div class="amount" title=${full(gain)} style="font-size:15px; color:${gain >= 0 ? 'var(--success)' : 'var(--danger)'}">${gain >= 0 ? '▲ ' : '▼ '}${cc(gain)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'bonds.ytmNet')}</div><div class="amount" style="font-size:15px">${formatPercent(result.ytm_net_annual, locale)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'bonds.ytmGross')}</div><div class="amount" style="font-size:15px">${formatPercent(result.ytm_gross_annual, locale)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'bonds.totalReceived')}</div><div class="amount" title=${full(result.total_net_received)} style="font-size:15px">${cc(result.total_net_received)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'bonds.totalCoupons')}</div><div class="amount" title=${full(result.total_coupon_net)} style="font-size:var(--fs-md)">${cc(result.total_coupon_net)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'bonds.capitalGain')}</div><div class="amount" title=${full(gain)} style="font-size:var(--fs-md); color:${gain >= 0 ? 'var(--success)' : 'var(--danger)'}">${gain >= 0 ? '▲ ' : '▼ '}${cc(gain)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'bonds.ytmNet')}</div><div class="amount" style="font-size:var(--fs-md)">${formatPercent(result.ytm_net_annual, locale)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'bonds.ytmGross')}</div><div class="amount" style="font-size:var(--fs-md)">${formatPercent(result.ytm_gross_annual, locale)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'bonds.totalReceived')}</div><div class="amount" title=${full(result.total_net_received)} style="font-size:var(--fs-md)">${cc(result.total_net_received)}</div></div>
             </div>
             <${BondChart} schedule=${result.schedule} totalReceived=${result.total_net_received} settings=${settings} />
         </div>`}

@@ -31,7 +31,7 @@ export function DonutChart({ series, settings }) {
                 <text x="90" y="86" font-size="15" text-anchor="middle" font-weight="bold" style="fill:var(--ink)">${formatCurrency(total, locale, settings.currency)}</text>
                 <text x="90" y="104" font-size="10" text-anchor="middle" style="fill:var(--chart-tick)">${t(locale, 'overview.totalValue')}</text>
             </svg>
-            <div style="display:flex; flex-direction:column; gap:6px; font-size:13px">
+            <div style="display:flex; flex-direction:column; gap:6px; font-size:var(--fs-sm)">
                 ${segs.map(s => html`<div style="display:flex; align-items:center; gap:8px">
                     <span aria-hidden="true" style="display:inline-block; width:12px; height:12px; border-radius:3px; background:${s.color}"></span>
                     <span>${s.label}</span>

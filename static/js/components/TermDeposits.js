@@ -2,6 +2,7 @@ import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { loadLedgers, saveLedgers, saveEntries, SAMPLE_TD } from '../store.js';
 import { calculateReturns } from '../api.js';
 import { t } from '../i18n.js';
+import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink, normalizeLedgerEntries, calcSnapshot } from '../share.js';
 import { LedgerTable } from './AssetForm.js';
 import { LedgerIo } from './LedgerIo.js';
@@ -160,15 +161,15 @@ export function TermDeposits({ settings }) {
             <label>${t(locale, 'form.apy')} (${t(locale, 'calc.apyHint')}) <${InfoTip} locale=${locale} tipKey="glossary.apy" />
                 <input type="number" min="0" max="100" step="0.01" value=${(Number(apy) * 100).toFixed(2)} onInput=${e=>setApySave((Number(e.target.value) || 0) / 100)} aria-describedby="apy-help" />
             </label>
-            <p id="apy-help" class="muted" style="font-size:12px; margin:6px 0 0">${t(locale, 'calc.apyAppliesAll')} ${t(locale, 'form.percentExample')}</p>
+            <p id="apy-help" class="muted" style="font-size:var(--fs-sm); margin:6px 0 0">${t(locale, 'calc.apyAppliesAll')} ${t(locale, 'form.percentExample')}</p>
         </div>
         <div class="card">
             ${entries.map((e,idx)=> html`<div class="deposit-row">
                 <div class="deposit-row__head"><span class="smallcaps">${t(locale, 'market.row')} ${idx + 1}</span><button class="btn-ghost btn-sm" onClick=${()=>rm(idx)}>${t(locale, 'common.remove')}</button></div>
                 <div class="entry-grid" style="--cols:4">
                 <label>${t(locale, 'form.date')} <input type="date" value=${e.date} onInput=${ev=>upd(idx,'date',ev.target.value)} /></label>
-                <label>${t(locale, 'form.installmentAmount')} <input type="number" min="0" value=${e.installment_amount} onInput=${ev=>upd(idx,'installment_amount',ev.target.value)} /></label>
-                <label>${t(locale, 'form.currentValue')} <input type="number" min="0" value=${e.current_value} onInput=${ev=>upd(idx,'current_value',ev.target.value)} /></label>
+                <label>${t(locale, 'form.installmentAmount')} <${AmountInput} locale=${locale} value=${e.installment_amount} onInput=${ev=>upd(idx,'installment_amount',ev.target.value)} /></label>
+                <label>${t(locale, 'form.currentValue')} <${AmountInput} locale=${locale} value=${e.current_value} onInput=${ev=>upd(idx,'current_value',ev.target.value)} /></label>
                 <label>${t(locale, 'form.termMonths')} <${InfoTip} locale=${locale} tipKey="glossary.termMonths" /> <input type="number" min="1" value=${e.term_months} onInput=${ev=>upd(idx,'term_months',ev.target.value)} /></label>
                 </div>
                 <details class="maturity-details">
@@ -183,13 +184,12 @@ export function TermDeposits({ settings }) {
             <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; align-items:center">
                 <button onClick=${()=>onCalc()} disabled=${loading}>${loading ? t(locale, 'common.calculating') : t(locale, 'common.calculateReturns')}</button>
                 <${ShareLink} route="term-deposits" state=${{ entries, apy: Number(apy) || 0 }} locale=${locale} />
-                <span class="muted" style="font-size:12px" title=${t(locale, 'share.autoCalc')}>${t(locale, 'share.rowCount', { count: entries.length })}</span>
+                <span class="muted" style="font-size:var(--fs-sm)" title=${t(locale, 'share.autoCalc')}>${t(locale, 'share.rowCount', { count: entries.length })}</span>
             </div>
             <${ResultStatus} locale=${locale} stale=${stale} />
             ${error && html`<p style="color:var(--danger)" role="alert">${error}</p>`}
-            ${notice && html`<p style="color:var(--success); font-size:13px" role="status">${notice}</p>`}
+            ${notice && html`<p style="color:var(--success); font-size:var(--fs-sm)" role="status">${notice}</p>`}
         </div>
-        <${LedgerIo} asset="term-deposits" entries=${entries} locale=${locale} onImport=${importRows} />
         ${result && html`<${ResultsSection} locale=${locale} stale=${stale}>
             <${MomentumKpi} ledger=${result.ledger} summary=${result.summary} asset="term-deposits" settings=${settings} />
             <${AssetChart} ledger=${result.ledger} asset="term-deposits" settings=${settings} />
@@ -197,9 +197,9 @@ export function TermDeposits({ settings }) {
             <${DepositSchedule} ledger=${result.ledger} monthlyRate=${result.summary.monthly_rate} taxRate=${settings.taxRate ?? 0.2} settings=${settings} />
             <${DepositInterest} ledger=${result.ledger} summary=${result.summary} monthlyRate=${result.summary.monthly_rate} apy=${result.summary.apy} taxRate=${settings.taxRate ?? 0.2} settings=${settings} />
             <div class="summary-cards">
-                <div class="card"><div class="smallcaps">${t(locale, 'depositMaturity.projectedFv')}</div><div class="amount" style="font-size:15px">${formatCurrency(result.summary.projected_fv_constant_installment, locale, settings.currency)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'depositMaturity.endingValue')}</div><div class="amount" style="font-size:15px">${formatCurrency(result.summary.ending_value, locale, settings.currency)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'depositMaturity.monthlyRate')}</div><div class="amount" style="font-size:15px">${formatPercent(result.summary.monthly_rate, locale)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'depositMaturity.projectedFv')}</div><div class="amount" style="font-size:var(--fs-md)">${formatCurrency(result.summary.projected_fv_constant_installment, locale, settings.currency)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'depositMaturity.endingValue')}</div><div class="amount" style="font-size:var(--fs-md)">${formatCurrency(result.summary.ending_value, locale, settings.currency)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'depositMaturity.monthlyRate')}</div><div class="amount" style="font-size:var(--fs-md)">${formatPercent(result.summary.monthly_rate, locale)}</div></div>
             </div>
             <${LedgerTable} rows=${result.ledger} settings=${settings} columns=${[
                 {key:'date', label:t(locale, 'column.date')},
@@ -211,6 +211,7 @@ export function TermDeposits({ settings }) {
                 {key:'maturity_status', label:t(locale, 'depositMaturity.status')},
             ]} />
         </${ResultsSection}>`}
+        <${LedgerIo} asset="term-deposits" entries=${entries} locale=${locale} onImport=${importRows} />
         <${RelatedCalcs} current="term-deposits" settings=${settings} />
     </div>`;
 }

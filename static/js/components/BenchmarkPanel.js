@@ -1,4 +1,5 @@
 import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
+import { useChartWidth } from '../chartWidth.js';
 import { t } from '../i18n.js';
 import { fetchIndexHistory } from '../api.js';
 import { buildComparison } from '../finance.js';
@@ -7,6 +8,7 @@ const PERIOD_KEYS = { '1mo': 'benchmark.period1mo', '3mo': 'benchmark.period3mo'
 const PERIODS = ['1mo', '3mo', '6mo', '1y', '5y'];
 
 export function BenchmarkPanel({ labels, values, settings }) {
+    const chartW = useChartWidth();
     const locale = settings?.locale || 'en-US';
     useEffect(() => { if (labels && labels.length >= 2) load(); }, []);
     const INDEXES = [
@@ -31,7 +33,7 @@ export function BenchmarkPanel({ labels, values, settings }) {
         finally { setLoading(false); }
     }
 
-    const w = 640, h = 220, padL = 44, padR = 12, padT = 12, padB = 28;
+    const w = chartW, h = 220, padL = 48, padR = 12, padT = 12, padB = 28;
     const plotW = w - padL - padR, plotH = h - padT - padB;
     let chart = '';
     if (comp) {
@@ -40,14 +42,23 @@ export function BenchmarkPanel({ labels, values, settings }) {
         const x = i => padL + (i / Math.max(comp.labels.length - 1, 1)) * plotW;
         const y = v => padT + (1 - (v - min) / Math.max(max - min, 1e-9)) * plotH;
         const line = arr => arr.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-        chart = html`<svg viewBox="0 0 ${w} ${h}" width="100%" height="220" style="background:var(--surface);border:1px solid var(--hairline);border-radius:10px; margin-top:8px">
+        // Both series are rebased to 100 at the first common date; the axis
+        // makes "how far apart" readable instead of two bare slopes.
+        const yTicks = Array.from({ length: 5 }, (_, i) => min + ((max - min) * i) / 4);
+        const svgLabel = `${t(locale, 'benchmark.title')}: ${t(locale, 'benchmark.portfolioSeries')} vs ${t(locale, 'benchmark.indexSeries')}`;
+        chart = html`<svg viewBox="0 0 ${w} ${h}" width="100%" class="chart-svg" role="img" aria-label=${svgLabel} style="background:var(--surface);border:1px solid var(--hairline);border-radius:10px; margin-top:8px">
+            ${yTicks.map(v => html`<g>
+                <line x1=${padL} y1=${y(v)} x2=${w - padR} y2=${y(v)} style="stroke:var(--chart-grid)" stroke-width="1" stroke-dasharray="3 4" />
+                <text x=${padL - 6} y=${y(v) + 3} font-size="9" text-anchor="end" style="fill:var(--chart-tick)" font-family="monospace">${v.toFixed(max - min < 4 ? 1 : 0)}</text>
+            </g>`)}
             <path d=${line(comp.portfolio)} fill="none" style="stroke:var(--chart-blue)" stroke-width="2" />
             <path d=${line(comp.index)} fill="none" style="stroke:var(--chart-purple)" stroke-width="2" stroke-dasharray="5 3" />
             ${comp.labels.map((l, i) => i % Math.ceil(comp.labels.length / 6) === 0
                 ? html`<text x=${x(i)} y=${h - 8} font-size="9" text-anchor="middle" style="fill:var(--chart-tick)">${String(l).slice(2)}</text>` : '')}
         </svg>
-        <div class="muted" style="font-size:12px; margin-top:4px">
-            <span style="color:var(--chart-blue)">— ${t(locale, 'benchmark.portfolioSeries')}</span> · <span style="color:var(--chart-purple)">— ${t(locale, 'benchmark.indexSeries')}</span>
+        <div class="muted chart-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-blue)"></span>${t(locale, 'benchmark.portfolioSeries')}</span> <span class="legend-item"><span class="legend-swatch legend-swatch--dashed" style="color:var(--chart-purple)"></span>${t(locale, 'benchmark.indexSeries')}</span>
+            <span>${t(locale, 'benchmark.rebased')}</span>
         </div>`;
     }
 
@@ -55,7 +66,7 @@ export function BenchmarkPanel({ labels, values, settings }) {
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap">
             <h2 style="margin:0">${t(locale, 'benchmark.title')}</h2>
             <span style="flex:1"></span>
-            <label class="muted" style="font-size:12px">${t(locale, 'benchmark.indexSelect')}
+            <label class="muted" style="font-size:var(--fs-sm)">${t(locale, 'benchmark.indexSelect')}
                 <select value=${symbol} onChange=${e => setSymbol(e.target.value)} style="width:auto">
                     ${INDEXES.map(o => html`<option value=${o.value}>${o.label}</option>`)}
                 </select>
@@ -65,7 +76,7 @@ export function BenchmarkPanel({ labels, values, settings }) {
             </select>
             <button class="btn-ghost btn-sm" onClick=${load} disabled=${loading}>${loading ? t(locale, 'benchmark.loading') : t(locale, 'ui.compare')}</button>
         </div>
-        ${error && html`<p style="color:var(--danger); font-size:13px">${error}</p>`}
+        ${error && html`<p style="color:var(--danger); font-size:var(--fs-sm)">${error}</p>`}
         ${chart}
     </div>`;
 }

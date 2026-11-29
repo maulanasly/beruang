@@ -1,10 +1,12 @@
 import { html } from '../vendor/preact-htm-signals.js';
+import { useChartWidth } from '../chartWidth.js';
 import { t } from '../i18n.js';
 
 // Zero-dependency SVG payoff chart: total remaining balance per month
 // under avalanche vs snowball. Series can differ in length; the shorter
 // is padded with zeros (debt-free). Same SVG pattern as FlatLoanChart.js.
 export function DebtChart({ avalanche, snowball, settings }) {
+    const chartW = useChartWidth();
     const locale = settings.locale;
     const a = Array.isArray(avalanche) ? avalanche.map(Number) : [];
     const s = Array.isArray(snowball) ? snowball.map(Number) : [];
@@ -16,7 +18,7 @@ export function DebtChart({ avalanche, snowball, settings }) {
     const avLabel = t(locale, 'debt.avalanche');
     const snLabel = t(locale, 'debt.snowball');
 
-    const w = 640, h = 220, padL = 56, padR = 12, padT = 12, padB = 28;
+    const w = chartW, h = 220, padL = 56, padR = 12, padT = 12, padB = 28;
     const plotW = w - padL - padR, plotH = h - padT - padB;
     const max = Math.max(...av, ...sn, 1);
     const x = i => padL + (i / Math.max(n - 1, 1)) * plotW;
@@ -29,7 +31,7 @@ export function DebtChart({ avalanche, snowball, settings }) {
     const svgLabel = `${t(locale, 'debt.chartTitle')}: ${avLabel} vs ${snLabel}`;
     return html`<div class="card">
         <div class="smallcaps">${t(locale, 'debt.chartTitle')}</div>
-        <svg viewBox="0 0 ${w} ${h}" width="100%" height="220" role="img" aria-label=${svgLabel} style="background:var(--surface);border:1px solid var(--hairline);border-radius:10px; margin-top:8px">
+        <svg viewBox="0 0 ${w} ${h}" width="100%" class="chart-svg" role="img" aria-label=${svgLabel} style="background:var(--surface);border:1px solid var(--hairline);border-radius:10px; margin-top:8px">
             <title>${svgLabel}</title>
             ${yTicks.map(v => html`<g>
                 <line x1=${padL} y1=${y(v)} x2=${w - padR} y2=${y(v)} style="stroke:var(--chart-grid)" stroke-width="1" stroke-dasharray="3 4" />
@@ -40,9 +42,9 @@ export function DebtChart({ avalanche, snowball, settings }) {
             ${Array.from({ length: n }, (_, i) => i).filter(i => i % Math.ceil(n / 6) === 0)
                 .map(i => html`<text x=${x(i)} y=${h - 8} font-size="9" text-anchor="middle" style="fill:var(--chart-tick)">M${i}</text>`)}
         </svg>
-        <div class="muted" style="font-size:12px; margin-top:4px">
-            <span style="color:var(--chart-blue)">— ${avLabel}</span> ·
-            <span style="color:var(--chart-orange)">— ${snLabel}</span>
+        <div class="muted chart-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-blue)"></span>${avLabel}</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-orange)"></span>${snLabel}</span>
         </div>
     </div>`;
 }

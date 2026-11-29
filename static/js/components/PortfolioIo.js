@@ -182,31 +182,31 @@ export function PortfolioIo({ settings }) {
             <button class="btn-ghost btn-sm" onClick=${exportAll}>${t(locale, 'backup.exportAll')}</button>
         </div>
         <div style="margin-top:8px">
-            <label class="muted" style="font-size:12px">${t(locale, 'io.chooseFile')}
-                <input type="file" accept=".json,application/json" onChange=${onFile} style="font-size:12px" />
+            <label class="muted" style="font-size:var(--fs-sm)">${t(locale, 'io.chooseFile')}
+                <input type="file" accept=".json,application/json" onChange=${onFile} style="font-size:var(--fs-sm)" />
             </label>
         </div>
-        ${fileMeta && html`<p class="muted" style="font-size:12px; margin:4px 0 0">${fileMeta}</p>`}
+        ${fileMeta && html`<p class="muted" style="font-size:var(--fs-sm); margin:4px 0 0">${fileMeta}</p>`}
         <details style="margin-top:10px">
             <summary>${t(locale, 'backup.pasteAdvanced')}</summary>
-            <textarea value=${text} onInput=${e => { setText(e.target.value); setFileMeta(''); setPending(null); }} placeholder=${t(locale, 'backup.pasteHint')} aria-label=${t(locale, 'backup.title')} style="width:100%; min-height:96px; margin-top:8px; font-family:monospace; font-size:12px"></textarea>
+            <textarea value=${text} onInput=${e => { setText(e.target.value); setFileMeta(''); setPending(null); }} placeholder=${t(locale, 'backup.pasteHint')} aria-label=${t(locale, 'backup.title')} style="width:100%; min-height:96px; margin-top:8px; font-family:monospace; font-size:var(--fs-sm)"></textarea>
         </details>
         ${!pending && html`<div style="margin-top:8px"><button class="btn-sm" onClick=${reviewBackup} disabled=${!text.trim()}>${t(locale, 'backup.reviewRestore')}</button></div>`}
         ${pending && html`<div class="io-preview">
-            <p style="font-size:13px">${t(locale, 'backup.validSummary', { assets: pending.assetCount, rows: pending.rowCount })}</p>
-            ${pending.problems > 0 && html`<p style="color:var(--danger); font-size:13px">${t(locale, 'backup.invalidCount', { errors: pending.problems })}</p>`}
-            <p class="muted" style="font-size:12px">${t(locale, 'backup.overwriteWarning')}</p>
+            <p style="font-size:var(--fs-sm)">${t(locale, 'backup.validSummary', { assets: pending.assetCount, rows: pending.rowCount })}</p>
+            ${pending.problems > 0 && html`<p style="color:var(--danger); font-size:var(--fs-sm)">${t(locale, 'backup.invalidCount', { errors: pending.problems })}</p>`}
+            <p class="muted" style="font-size:var(--fs-sm)">${t(locale, 'backup.overwriteWarning')}</p>
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px">
                 <button class="btn-sm btn-danger" onClick=${applyRestore} disabled=${pending.problems > 0}>${t(locale, 'backup.applyRestore')}</button>
                 <button class="btn-ghost btn-sm" onClick=${cancelPending}>${t(locale, 'io.cancel')}</button>
             </div>
         </div>`}
-        ${status && html`<p style="color:var(--success); font-size:13px">${status}</p>
-            ${snapshotNote && html`<p class="muted" style="font-size:12px">${snapshotNote}</p>`}
-            <p style="font-size:13px; display:flex; gap:8px; flex-wrap:wrap">
+        ${status && html`<p style="color:var(--success); font-size:var(--fs-sm)">${status}</p>
+            ${snapshotNote && html`<p class="muted" style="font-size:var(--fs-sm)">${snapshotNote}</p>`}
+            <p style="font-size:var(--fs-sm); display:flex; gap:8px; flex-wrap:wrap">
                 ${RECALC_LINKS.map(l => html`<a href=${l.to} onClick=${e=>go(e,l.to)}>${t(locale, l.labelKey)}</a>`)}
             </p>`}
-        ${error && html`<p style="color:var(--danger); font-size:13px" role="alert">${error}</p>`}
-        ${perAsset && html`<p style="font-size:13px"><a href=${ASSET_PATHS[perAsset]} onClick=${e=>go(e,ASSET_PATHS[perAsset])}>${t(locale, ASSET_LABEL_KEYS[perAsset])}</a>: ${t(locale, 'backup.wrongFile')}</p>`}
+        ${error && html`<p style="color:var(--danger); font-size:var(--fs-sm)" role="alert">${error}</p>`}
+        ${perAsset && html`<p style="font-size:var(--fs-sm)"><a href=${ASSET_PATHS[perAsset]} onClick=${e=>go(e,ASSET_PATHS[perAsset])}>${t(locale, ASSET_LABEL_KEYS[perAsset])}</a>: ${t(locale, 'backup.wrongFile')}</p>`}
     </div>`;
 }

@@ -10,6 +10,7 @@ export function DividendFocus({ settings, onApply }) {
     const [stale, setStale] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [opened, setOpened] = useState(false);
 
     async function load() {
         setLoading(true); setError('');
@@ -20,19 +21,22 @@ export function DividendFocus({ settings, onApply }) {
         } catch (e) { setError(e.message); setItems([]); }
         finally { setLoading(false); }
     }
-    useEffect(() => { load(); }, []);
+    // Discovery aid, not part of the ledger task: collapsed by default and
+    // fetched on first open so it neither competes with results nor costs a
+    // Yahoo round-trip on every visit.
+    useEffect(() => { if (opened) load(); }, [opened]);
 
-    return html`<div class="card">
-        <div style="display:flex; align-items:center; gap:8px">
-            <h2 style="margin:0">${t(locale, 'dividendFocus.title')}</h2>
-            <span style="flex:1"></span>
+    return html`<details class="card dividend-focus" onToggle=${e => { if (e.currentTarget.open) setOpened(true); }}>
+        <summary>${t(locale, 'dividendFocus.title')}</summary>
+        ${opened && html`<div class="dividend-focus__bar">
+            <p class="muted" style="font-size:var(--fs-sm); margin:0">${asOf ? (stale ? t(locale, 'market.delayedAsOf', { date: asOf }) : t(locale, 'dividendFocus.asOf', { date: asOf })) : ''}</p>
             <button class="btn-ghost btn-sm" onClick=${load} disabled=${loading}>${loading ? t(locale, 'dividendFocus.loading') : t(locale, 'dividendFocus.refresh')}</button>
         </div>
-        ${asOf && html`<p class="muted" style="font-size:12px">${stale ? t(locale, 'market.delayedAsOf', { date: asOf }) : `As of ${asOf}`}</p>`}
-        ${error && html`<p style="color:var(--danger); font-size:13px">${error}</p>`}
+        ${error && html`<p style="color:var(--danger); font-size:var(--fs-sm)">${error}</p>`}
+        ${loading && !items.length ? html`<p class="muted" style="font-size:var(--fs-sm)">${t(locale, 'dividendFocus.loading')}</p>` : ''}
         ${!loading && !error && !items.length
-            ? html`<p class="muted" style="font-size:13px">${t(locale, 'dividendFocus.empty')}</p>`
-            : html`<div class="ledger-table-wrap"><table>
+            ? html`<p class="muted" style="font-size:var(--fs-sm)">${t(locale, 'dividendFocus.empty')}</p>`
+            : !items.length ? '' : html`<div class="ledger-table-wrap"><table>
                 <thead><tr><th scope="col">${t(locale, 'dividendFocus.rank')}</th><th scope="col">${t(locale, 'column.stockCode')}</th><th scope="col">${t(locale, 'dividendFocus.name')}</th><th scope="col" class="num">${t(locale, 'dividendFocus.price')}</th><th scope="col" class="num">${t(locale, 'column.dividendYield')}</th><th scope="col"><span class="visually-hidden">${t(locale, 'common.action')}</span></th></tr></thead>
                 <tbody>
                     ${items.map((it, i) => html`<tr>
@@ -44,6 +48,6 @@ export function DividendFocus({ settings, onApply }) {
                         <td>${onApply ? html`<button class="btn-ghost btn-sm" onClick=${() => onApply(it.symbol, (it.dividend_yield * 100).toFixed(2))}>${t(locale, 'dividendFocus.apply')}</button>` : ''}</td>
                     </tr>`)}
                 </tbody>
-            </table></div>`}
-    </div>`;
+            </table></div>`}`}
+    </details>`;
 }

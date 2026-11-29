@@ -2,6 +2,7 @@ import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { flatLoanComparison } from '../api.js';
 import { formatCurrency, formatCompactCurrency, formatPercent } from '../utils.js';
 import { t } from '../i18n.js';
+import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink } from '../share.js';
 import { HowTo } from './HowTo.js';
 import { Crumbs } from './Crumbs.js';
@@ -81,7 +82,9 @@ export function FlatLoan({ settings }) {
         <div class="card">
             <div class="entry-grid" style="--cols:3">
                 ${FIELDS.map(([key, labelKey]) => html`<label>${t(locale, labelKey)}
-                    <input type="number" min="0" max=${RATE_FIELDS.includes(key) ? '100' : undefined} step="any" value=${form[key]} onInput=${e => set(key, e.target.value)} />
+                    ${RATE_FIELDS.includes(key)
+                        ? html`<input type="number" min="0" max="100" step="any" value=${form[key]} onInput=${e => set(key, e.target.value)} />`
+                        : html`<${AmountInput} locale=${locale} value=${form[key]} onInput=${e => set(key, e.target.value)} />`}
                 </label>`)}
             </div>
             <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap">
@@ -95,16 +98,16 @@ export function FlatLoan({ settings }) {
             <h2 id="results-heading" class="results-heading" tabindex="-1">${t(locale, 'results.title')}</h2>
             <${ResultStatus} locale=${locale} stale=${stale} />
             <div class="card" style="border-left:4px solid var(--danger)">
-                <div class="amount" style="font-size:17px; color:var(--danger)">${t(locale, 'flatloan.verdict', { flat: result.flatPct, eff: (result.effective_annual_nominal * 100).toFixed(1) })}</div>
-                <div class="muted" style="font-size:13px; margin-top:4px">${t(locale, 'flatloan.method')}</div>
+                <div class="amount" style="font-size:var(--fs-lg); color:var(--danger)">${t(locale, 'flatloan.verdict', { flat: result.flatPct, eff: (result.effective_annual_nominal * 100).toFixed(1) })}</div>
+                <div class="muted" style="font-size:var(--fs-sm); margin-top:4px">${t(locale, 'flatloan.method')}</div>
             </div>
             <div class="summary-cards">
                 <div class="card"><div class="smallcaps">${t(locale, 'flatloan.installment')}</div><div class="amount" title=${full(result.monthly_installment)}>${cc(result.monthly_installment)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'flatloan.totalInterest')}</div><div class="amount" title=${full(result.total_interest)}>${cc(result.total_interest)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'flatloan.totalPayable')}</div><div class="amount" title=${full(result.total_payable)}>${cc(result.total_payable)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'flatloan.nominalAnnual')}</div><div class="amount" style="font-size:15px">${formatPercent(result.effective_annual_nominal, locale)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'flatloan.aprAnnual')}</div><div class="amount" style="font-size:15px">${formatPercent(result.effective_annual_rate, locale)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'flatloan.multiple')}</div><div class="amount" style="font-size:15px">${result.true_cost_multiple.toFixed(3)}×</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'flatloan.nominalAnnual')}</div><div class="amount" style="font-size:var(--fs-md)">${formatPercent(result.effective_annual_nominal, locale)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'flatloan.aprAnnual')}</div><div class="amount" style="font-size:var(--fs-md)">${formatPercent(result.effective_annual_rate, locale)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'flatloan.multiple')}</div><div class="amount" style="font-size:var(--fs-md)">${result.true_cost_multiple.toFixed(3)}×</div></div>
             </div>
             <${FlatLoanChart} schedule=${result.schedule} totalPayable=${result.total_payable} settings=${settings} />
         </div>`}

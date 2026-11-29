@@ -4,17 +4,35 @@ const GOALS_KEY = 'beruang.goals';
 
 export const GOALS_ASSETS = ['mutual-funds', 'stocks', 'term-deposits'];
 
+// Example ledgers are realistic IDR monthly contributions (Rp1jt/month)
+// so first-run and "Try with example" results read as plausible returns.
+// Stocks: the opening buy is the contribution; later monthly buys go in
+// new_share_purchases, the only cash flow the oracle MoM nets out.
 const DEFAULT_MF = [
-    { date: '2026-05-31', installment_amount: 1100, current_value: 6500 },
-    { date: '2026-06-30', installment_amount: 1100, current_value: 7700 },
+    { date: '2025-11-30', installment_amount: 1000000, current_value: 1000000 },
+    { date: '2025-12-31', installment_amount: 1000000, current_value: 2009000 },
+    { date: '2026-01-31', installment_amount: 1000000, current_value: 2997000 },
+    { date: '2026-02-28', installment_amount: 1000000, current_value: 4030000 },
+    { date: '2026-03-31', installment_amount: 1000000, current_value: 5042000 },
+    { date: '2026-04-30', installment_amount: 1000000, current_value: 6022000 },
+    { date: '2026-05-31', installment_amount: 1000000, current_value: 7070000 },
+    { date: '2026-06-30', installment_amount: 1000000, current_value: 8112000 },
+    { date: '2026-07-31', installment_amount: 1000000, current_value: 9128000 },
+    { date: '2026-08-31', installment_amount: 1000000, current_value: 10219000 },
+    { date: '2026-09-30', installment_amount: 1000000, current_value: 11188000 },
+    { date: '2026-10-31', installment_amount: 1000000, current_value: 12266000 },
 ];
 const DEFAULT_STOCKS = [
-    { symbol: 'BBCA.JK', date: '2026-05-31', installment_amount: 700, new_share_purchases: 300, dividends: 0, dividend_yield: null, current_value: 1000 },
-    { symbol: 'BBCA.JK', date: '2026-06-30', installment_amount: 700, new_share_purchases: 200, dividends: 10, dividend_yield: null, current_value: 1950 },
+    { symbol: 'BBCA.JK', date: '2026-05-31', installment_amount: 1000000, new_share_purchases: 0, dividends: 0, dividend_yield: null, current_value: 1000000 },
+    { symbol: 'BBCA.JK', date: '2026-06-30', installment_amount: 0, new_share_purchases: 1000000, dividends: 0, dividend_yield: null, current_value: 2021000 },
+    { symbol: 'BBCA.JK', date: '2026-07-31', installment_amount: 0, new_share_purchases: 1000000, dividends: 0, dividend_yield: null, current_value: 2985000 },
+    { symbol: 'BBCA.JK', date: '2026-08-31', installment_amount: 0, new_share_purchases: 1000000, dividends: 0, dividend_yield: null, current_value: 4060000 },
+    { symbol: 'BBCA.JK', date: '2026-09-30', installment_amount: 0, new_share_purchases: 1000000, dividends: 42000, dividend_yield: null, current_value: 5032000 },
+    { symbol: 'BBCA.JK', date: '2026-10-31', installment_amount: 0, new_share_purchases: 1000000, dividends: 0, dividend_yield: null, current_value: 5957000 },
 ];
 const DEFAULT_TD = [
-    { date: '2026-05-31', installment_amount: 1000, current_value: 1000, term_months: 12, maturity_date: '2027-05-31' },
-    { date: '2026-06-30', installment_amount: 1000, current_value: 2005, term_months: 12, maturity_date: '2027-06-30' },
+    { date: '2026-09-30', installment_amount: 10000000, current_value: 10000000, term_months: 12, maturity_date: '2027-09-30' },
+    { date: '2026-10-31', installment_amount: 10000000, current_value: 20050000, term_months: 12, maturity_date: '2027-10-31' },
 ];
 
 function load(key) {
