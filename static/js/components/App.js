@@ -1,6 +1,6 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm-signals.js';
 import { getCurrentRoute, navigate } from '../router.js';
-import { loadSettings, saveSettings, LOCALE_OPTIONS, CURRENCY_OPTIONS, MARKET_OPTIONS } from '../store.js';
+import { loadSettings, saveSettings, LOCALE_OPTIONS, CURRENCY_OPTIONS, MARKET_OPTIONS, RESTORED_EVENT } from '../store.js';
 import { t } from '../i18n.js';
 import { Landing } from './Landing.js';
 import { Overview } from './Overview.js';
@@ -89,6 +89,13 @@ export function App() {
         document.title = `${titles[route] || 'Beruang'} · Beruang`;
     }, [route, locale]);
     useEffect(() => { saveSettings(settings); document.documentElement.lang = locale.split('-')[0]; }, [settings]);
+    // A backup restore writes settings straight to storage; pick them up so
+    // the next settings change doesn't save the stale in-memory copy over them.
+    useEffect(() => {
+        const h = () => setSettings(loadSettings());
+        window.addEventListener(RESTORED_EVENT, h);
+        return () => window.removeEventListener(RESTORED_EVENT, h);
+    }, []);
     useEffect(() => { document.documentElement.dataset.theme = settings.theme === 'dark' ? 'dark' : 'light'; }, [settings.theme]);
     const dark = settings.theme === 'dark';
 

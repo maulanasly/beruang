@@ -16,6 +16,7 @@ import { t } from '../i18n.js';
 import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink, normalizeLedgerEntries, calcSnapshot } from '../share.js';
 import { ResultsSection, ResultStatus } from './ResultStatus.js';
+import { useSharedView, SharedBanner } from './SharedView.js';
 
 let searchTimer = null;
 
@@ -39,11 +40,17 @@ export function Stocks({ settings }) {
     const [toolsOpen, setToolsOpen] = useState(() => !loadLedgers().results.stocks);
     const [syncing, setSyncing] = useState(false);
     const [syncMsg, setSyncMsg] = useState('');
+    const sv = useSharedView();
+
+    // Shared view never writes the visitor's own ledger.
+    function persist(next) {
+        if (!sv.isActive()) saveEntries('stocks', next);
+    }
 
     useEffect(()=> {
         const l=loadLedgers(); setEntries(l.stocks); setResult(l.results.stocks);
         const shared = readSharedState();
-        if (shared) onCalc(shared.entries);
+        if (shared) { sv.enter(); onCalc(shared.entries); }
         return () => clearTimeout(searchTimer);
     }, []);
 
@@ -83,8 +90,21 @@ export function Stocks({ settings }) {
         finally { setQuoteLoading(false); }
     }
 
-    // Port of AssetCalculator.applyQuoteToRow: fetch latest quote and write
-    // price + symbol + yield into the target ledger row.
+    // current_value is the whole position's value, so a quote only becomes
+    // a value through the row's share count (price × shares). Without a
+    // share count we update symbol + yield and ask for the count instead of
+    // writing a per-share price into a portfolio-value field.
+    function withQuote(e, q) {
+        const shares = Number(e.shares);
+        const next = {
+            ...e,
+            symbol: q.symbol,
+            dividend_yield: q.dividend_yield != null ? (q.dividend_yield * 100).toFixed(2) : e.dividend_yield,
+        };
+        if (shares > 0) next.current_value = String(Math.round(q.price * shares));
+        return { row: next, valued: shares > 0 };
+    }
+
     async function applyLatest() {
         if (!quoteSym.trim()) { setQuoteStatus(t(locale, 'market.chooseStockCode')); return; }
         const idx = entries.length ? targetIndex() : -1;
@@ -93,15 +113,13 @@ export function Stocks({ settings }) {
         try {
             const q = await fetchQuote(quoteSym.trim());
             setLastQuote(q);
-            const next = entries.map((e, i) => i === idx ? {
-                ...e,
-                symbol: q.symbol,
-                current_value: String(q.price),
-                dividend_yield: q.dividend_yield != null ? (q.dividend_yield * 100).toFixed(2) : e.dividend_yield,
-            } : e);
+            const { row, valued } = withQuote(entries[idx], q);
+            const next = entries.map((e, i) => i === idx ? row : e);
             setEntries(next);
-            saveEntries('stocks', next);
-            setQuoteStatus(t(locale, 'market.updatedRow', { row: idx + 1, symbol: q.symbol, currency: q.currency }));
+            persist(next);
+            setQuoteStatus(valued
+                ? t(locale, 'market.updatedRow', { row: idx + 1, symbol: q.symbol, currency: q.currency })
+                : t(locale, 'market.needShares', { row: idx + 1 }));
         } catch (e) { setQuoteStatus(e.message); }
         finally { setQuoteLoading(false); }
     }
@@ -109,26 +127,40 @@ export function Stocks({ settings }) {
     function upd(idx, field, val){
         const next = entries.map((e,i)=> i===idx ? {...e,[field]:val}:e);
         setEntries(next);
-        saveEntries('stocks', next);
+        persist(next);
     }
     function addRow(){
         const next = [...entries, { symbol:'BBCA.JK', date:new Date().toISOString().slice(0,10), installment_amount:700, new_share_purchases:200, dividends:0, dividend_yield:null, current_value:1000 }];
         setEntries(next);
-        saveEntries('stocks', next);
+        persist(next);
     }
     function rm(idx){
         const next = entries.filter((_,i)=>i!==idx);
         setEntries(next);
-        saveEntries('stocks', next);
+        persist(next);
     }
     function loadSample(){
         const next = SAMPLE_STOCKS.map(e => ({ ...e }));
         setEntries(next);
-        saveEntries('stocks', next);
+        persist(next);
+    }
+    function saveShared() {
+        const l = loadLedgers();
+        l.stocks = entries;
+        l.results.stocks = result;
+        saveLedgers(l);
+        sv.leave();
+    }
+    function backToMine() {
+        const l = loadLedgers();
+        setEntries(l.stocks); setResult(l.results.stocks); setError('');
+        sv.leave();
     }
     // Persist imports immediately (navigating away must not lose them)
     // and invalidate the calculated snapshot so the dashboard flags edits.
+    // Importing is an explicit act on the visitor's own ledger.
     function importRows(rows) {
+        sv.leave();
         setEntries(rows);
         saveEntries('stocks', rows);
         const ledgers = loadLedgers();
@@ -140,7 +172,7 @@ export function Stocks({ settings }) {
         if (idx >= 0) {
             const next = entries.map((e, i) => i === idx ? { ...e, symbol, dividend_yield: yieldPct } : e);
             setEntries(next);
-            saveEntries('stocks', next);
+            persist(next);
         }
         setQuoteSym(symbol);
     }
@@ -164,7 +196,7 @@ export function Stocks({ settings }) {
             data.calculatedAt = new Date().toISOString();
             data.calcSnapshot = calcSnapshot('stocks', rows);
             setResult(data);
-            const l=loadLedgers(); l.stocks=rows; l.results.stocks=data; saveLedgers(l);
+            if (!sv.isActive()) { const l=loadLedgers(); l.stocks=rows; l.results.stocks=data; saveLedgers(l); }
             if (rowsOverride) setEntries(rowsOverride);
             requestAnimationFrame(() => {
                 document.querySelector('[data-results]')?.scrollIntoView();
@@ -176,19 +208,25 @@ export function Stocks({ settings }) {
         const symbols = [...new Set(entries.map(e=>e.symbol).filter(Boolean))];
         if(!symbols.length){ setSyncMsg(t(locale, 'market.syncNoSymbols')); return; }
         setSyncing(true); setSyncMsg('');
-        let updated = 0, failed = 0;
+        let updated = 0, failed = 0, skipped = 0;
         const next = [...entries];
+        // Only the latest-dated row per symbol is "today"; earlier rows are
+        // history and must keep the values they were recorded with.
+        const latestIdx = (sym) => next.reduce((best, e, i) =>
+            e.symbol === sym && (best < 0 || String(e.date) >= String(next[best].date)) ? i : best, -1);
         for(const sym of symbols){
             try{
                 const q = await fetchQuote(sym);
-                next.forEach((e,i)=>{ if(e.symbol===sym) next[i] = {...e, current_value: String(q.price), dividend_yield: q.dividend_yield!=null ? (q.dividend_yield*100).toFixed(2) : e.dividend_yield}; });
-                updated++;
+                const i = latestIdx(sym);
+                const { row, valued } = withQuote(next[i], q);
+                next[i] = row;
+                if (valued) updated++; else skipped++;
             }catch{ failed++; }
         }
         setEntries(next);
-        saveEntries('stocks', next);
+        persist(next);
         setSyncing(false);
-        setSyncMsg(t(locale, 'market.syncSummary', { updated, failed }));
+        setSyncMsg(t(locale, 'market.syncSummary', { updated, failed, skipped }));
     }
 
     const symbols = [...new Set(entries.map(e => e.symbol).filter(s => typeof s === 'string' && s))];
@@ -201,6 +239,7 @@ export function Stocks({ settings }) {
         <${Crumbs} locale=${locale} currentKey="nav.stocks" />
         <div class="page-head"><h1>${t(locale, 'nav.stocks')}</h1><p class="muted">${t(locale, 'calc.stSubtitle')} <${InfoTip} locale=${locale} tipKey="glossary.dividendYield" /></p></div>
         <${HowTo} locale=${locale} startOpen=${!result} steps=${[t(locale,'howto.st1'), t(locale,'howto.st2'), t(locale,'howto.st3')]} />
+        ${sv.active && html`<${SharedBanner} locale=${locale} count=${entries.length} mineCount=${loadLedgers().stocks.length} onSave=${saveShared} onBack=${backToMine} />`}
         <details class="card market-tools" open=${toolsOpen || null} onToggle=${e => setToolsOpen(e.target.open)}>
             <summary>${t(locale, 'market.liveIdxPrice')}</summary>
             <p class="muted" style="font-size:var(--fs-sm)">${t(locale, 'market.helperNote')}</p>
@@ -252,6 +291,7 @@ export function Stocks({ settings }) {
                     <label>${t(locale, 'form.date')} <input type="date" value=${e.date} onInput=${ev=>upd(idx,'date',ev.target.value)} /></label>
                     <label>${t(locale, 'form.installmentAmount')} <${AmountInput} locale=${locale} value=${e.installment_amount} onInput=${ev=>upd(idx,'installment_amount',ev.target.value)} /></label>
                     <label class="ledger-row__key">${t(locale, 'form.currentValue')} <${AmountInput} locale=${locale} value=${e.current_value} onInput=${ev=>upd(idx,'current_value',ev.target.value)} /></label>
+                    <label>${t(locale, 'form.sharesHeld')} <${InfoTip} locale=${locale} tipKey="glossary.sharesHeld" /> <${AmountInput} locale=${locale} value=${e.shares ?? ''} onInput=${ev=>upd(idx,'shares',ev.target.value)} /></label>
                     <label>${t(locale, 'form.newSharePurchases')} <${AmountInput} locale=${locale} value=${e.new_share_purchases} onInput=${ev=>upd(idx,'new_share_purchases',ev.target.value)} /></label>
                     <label>${t(locale, 'form.dividends')} <${AmountInput} locale=${locale} value=${e.dividends} onInput=${ev=>upd(idx,'dividends',ev.target.value)} /></label>
                     <label>${t(locale, 'column.dividendYield')} (%) <input type="number" step="0.01" value=${e.dividend_yield??''} onInput=${ev=>upd(idx,'dividend_yield',ev.target.value?ev.target.value:null)} /></label>

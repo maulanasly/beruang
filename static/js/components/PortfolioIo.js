@@ -5,6 +5,7 @@ import { parseLedgerJson, download } from '../ledgerIo.js';
 import {
     loadLedgers, loadSettings, loadGoals,
     trySaveLedgers, trySaveSettings, trySaveGoals,
+    sanitizeSettings, RESTORED_EVENT,
 } from '../store.js';
 
 const LEDGER_ASSETS = ['mutual-funds', 'stocks', 'term-deposits'];
@@ -139,7 +140,8 @@ export function PortfolioIo({ settings }) {
         setPending({
             cleaned,
             apy,
-            settings: data.settings && typeof data.settings === 'object' ? data.settings : null,
+            // Unknown or invalid settings are dropped, never merged.
+            settings: Object.keys(sanitizeSettings(data.settings)).length ? sanitizeSettings(data.settings) : null,
             goals: data.goals && typeof data.goals === 'object' ? data.goals : null,
             rowCount: rows,
             assetCount: Object.keys(cleaned).length,
@@ -169,6 +171,7 @@ export function PortfolioIo({ settings }) {
             setError(t(locale, 'io.storageFull'));
             return;
         }
+        window.dispatchEvent(new Event(RESTORED_EVENT));
         setStatus(t(locale, 'backup.restored'));
         setSnapshotNote(t(locale, 'backup.snapshotSaved'));
         setText(''); setFileMeta(''); setPending(null);

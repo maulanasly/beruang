@@ -169,24 +169,25 @@ export function RentVsBuy({ settings }) {
                 sub: `${t(locale, 'rentbuy.netAdvantage')} ${formatCurrency(result.net_advantage_buy_minus_rent, locale, currency)}`,
             };
         }
-        if (result.break_even_months == null) {
-            const years = result.schedule.length - 1;
-            const gap = result.end_renter_net_worth - result.end_buyer_net_worth;
-            return {
-                tone: 'var(--danger)',
-                text: t(locale, 'rentbuy.verdictNwNever', { amount: formatCurrency(gap, locale, currency), years }),
-                sub: `${t(locale, 'rentbuy.cashDiff')} ${formatCurrency(result.total_buy - result.total_rent, locale, currency)}`,
-            };
-        }
+        // Wealth never crosses: the renter ends ahead, so the headline is
+        // always rent-wins. A cash payback (DP won back by cheaper months)
+        // can still exist; it is context in the sub-line, never a green
+        // "buying wins" headline that contradicts the net-worth result.
+        const years = result.schedule.length - 1;
+        const gap = result.end_renter_net_worth - result.end_buyer_net_worth;
+        let sub = `${t(locale, 'rentbuy.cashDiff')} ${formatCurrency(result.total_buy - result.total_rent, locale, currency)}`;
         if (result.break_even_months === 0) {
-            return { tone: 'var(--success)', text: t(locale, 'rentbuy.verdictBuyNow'), sub: '' };
+            sub = t(locale, 'rentbuy.cashPaybackNow');
+        } else if (result.break_even_months != null) {
+            sub = t(locale, 'rentbuy.cashPaybackAfter', {
+                years: Math.floor(result.break_even_months / 12),
+                months: result.break_even_months % 12,
+            });
         }
-        const years = Math.floor(result.break_even_months / 12);
-        const months = result.break_even_months % 12;
         return {
-            tone: 'var(--success)',
-            text: t(locale, 'rentbuy.verdictBuyAfter', { years, months }),
-            sub: `${t(locale, 'rentbuy.totalBuy')} ${formatCurrency(result.total_buy, locale, currency)} · ${t(locale, 'rentbuy.totalRent')} ${formatCurrency(result.total_rent, locale, currency)}`,
+            tone: 'var(--danger)',
+            text: t(locale, 'rentbuy.verdictNwNever', { amount: formatCurrency(gap, locale, currency), years }),
+            sub,
         };
     }
 
@@ -366,7 +367,7 @@ export function RentVsBuy({ settings }) {
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.monthlyRent')}</div><div class="amount" title=${full(result.monthly_rent)}>${cc(result.monthly_rent)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.saving')}</div><div class="amount" title=${full(result.monthly_saving)} style="color:${result.monthly_saving >= 0 ? 'var(--success)' : 'var(--danger)'}">${result.monthly_saving >= 0 ? '▲ ' : '▼ '}${cc(result.monthly_saving)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.upfront')}</div><div class="amount" title=${full(result.upfront_buy)} style="font-size:var(--fs-md)">${cc(result.upfront_buy)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.cashPayback')} <${InfoTip} locale=${locale} tipKey="glossary.roi" /></div><div class="amount" style="font-size:var(--fs-md)">${result.break_even_months == null ? t(locale, 'rentbuy.breakEvenNever') : result.break_even_months === 0 ? t(locale, 'rentbuy.verdictBuyNow') : t(locale, 'rentbuy.breakEvenMonths', { months: result.break_even_months })}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.cashPayback')} <${InfoTip} locale=${locale} tipKey="glossary.roi" /></div><div class="amount" style="font-size:var(--fs-md)">${result.break_even_months == null ? t(locale, 'rentbuy.breakEvenNever') : result.break_even_months === 0 ? t(locale, 'rentbuy.cashNoDp') : t(locale, 'rentbuy.breakEvenMonths', { months: result.break_even_months })}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.wealthCrossover')}</div><div class="amount" style="font-size:var(--fs-md)">${result.net_worth_break_even_year == null ? t(locale, 'rentbuy.sensNever') : `Y${result.net_worth_break_even_year}`}</div></div>
             </div>
             <details>

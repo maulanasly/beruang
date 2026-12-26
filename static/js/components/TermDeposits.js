@@ -17,6 +17,7 @@ import { Crumbs } from './Crumbs.js';
 import { RelatedCalcs } from './RelatedCalcs.js';
 import { InfoTip } from './InfoTip.js';
 import { ResultsSection, ResultStatus } from './ResultStatus.js';
+import { useSharedView, SharedBanner } from './SharedView.js';
 
 function addMonths(dateString, months) {
     if (!dateString) return '';
@@ -29,6 +30,14 @@ function addMonths(dateString, months) {
     return `${y}-${pad(m)}-${pad(Math.min(day, lastDay))}`;
 }
 
+/** Is this row's maturity date still the derived one (start + term)?
+ *  Explicit flag wins; rows saved before the flag existed count as auto
+ *  when their date matches the derivation (or is empty). */
+function maturityIsAuto(row) {
+    if (typeof row.maturity_auto === 'boolean') return row.maturity_auto;
+    return !row.maturity_date || row.maturity_date === addMonths(row.date, Number(row.term_months) || 12);
+}
+
 export function TermDeposits({ settings }) {
     const [td, setTd] = useState(()=> loadLedgers()['term-deposits']);
     const [entries, setEntries] = useState(()=> loadLedgers()['term-deposits'].entries);
@@ -37,66 +46,96 @@ export function TermDeposits({ settings }) {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
+    const sv = useSharedView();
 
-    // One-tap rollover: a matured row becomes a fresh 12-month deposit
-    // starting at its maturity value, ready to review and recalculate.
+    // Shared view never writes the visitor's own ledger.
+    function persist(next, rate) {
+        if (!sv.isActive()) saveEntries('term-deposits', next, Number(rate));
+    }
+
+    /** A matured deposit already rolled over has a row starting on its maturity date. */
+    const isRolled = (row) => entries.some(e => e.date === row.maturity_date);
+
+    // One-tap rollover: the matured money is reinvested, not new money, so
+    // the new row adds 0 installment. current_value stays the statement
+    // total (each row holds the whole balance, not one deposit); the notice
+    // asks the user to update it from the bank statement.
     function rollover(row) {
+        if (isRolled(row)) return;
+        const latest = [...entries].sort((a, b) => String(a.date).localeCompare(String(b.date))).pop();
+        const term = Number(row.term_months) || 12;
         const next = [...entries, {
             date: row.maturity_date,
-            installment_amount: row.maturity_value,
-            current_value: row.maturity_value,
-            term_months: 12,
-            maturity_date: addMonths(row.maturity_date, 12),
+            installment_amount: 0,
+            current_value: latest ? latest.current_value : row.maturity_value,
+            term_months: term,
+            maturity_date: addMonths(row.maturity_date, term),
+            maturity_auto: true,
         }];
         setEntries(next);
-        saveEntries('term-deposits', next, Number(apy));
+        persist(next, apy);
         setNotice(t(settings.locale, 'depositMaturity.rolledOver'));
-        requestAnimationFrame(() => window.scrollTo(0, 0));
+        requestAnimationFrame(() => document.getElementById('td-rows-end')?.scrollIntoView({ block: 'center' }));
     }
 
     useEffect(()=> {
         const l=loadLedgers(); setEntries(l['term-deposits'].entries); setApy(l['term-deposits'].apy); setResult(l.results['term-deposits']);
         const shared = readSharedState();
-        if (shared) onCalc(shared.entries, shared.apy);
+        if (shared) { sv.enter(); onCalc(shared.entries, shared.apy); }
     }, []);
 
     function upd(idx, f, v){
         const next = entries.map((e,i)=> i===idx ? {...e,[f]:v}:e);
-        // Port of AssetCalculator.onTermDepositFieldInput: derive maturity
-        // from start + term — but only into an EMPTY field, never over a
-        // hand-entered date (clear the field to re-derive).
+        // Maturity follows start + term while it is still the derived date;
+        // a hand-typed date sticks until the field is cleared again.
         const row = next[idx] || {};
-        if (!row.maturity_date) {
-            const base = f === 'date' ? v : row.date;
-            if (base) next[idx] = { ...row, maturity_date: addMonths(base, Number(row.term_months) || 12) };
+        if (f === 'maturity_date') {
+            next[idx] = v ? { ...row, maturity_auto: false } : { ...row, maturity_date: addMonths(row.date, Number(row.term_months) || 12), maturity_auto: true };
+        } else if ((f === 'date' || f === 'term_months') && maturityIsAuto(entries[idx] || {})) {
+            if (row.date) next[idx] = { ...row, maturity_date: addMonths(row.date, Number(row.term_months) || 12), maturity_auto: true };
         }
         setEntries(next);
-        saveEntries('term-deposits', next, Number(apy));
+        persist(next, apy);
     }
     function setApySave(v){
         setApy(v);
-        saveEntries('term-deposits', entries, Number(v));
+        persist(entries, v);
     }
     function addRow(){
-        const next = [...entries, { date:new Date().toISOString().slice(0,10), installment_amount:1000, current_value:1000, term_months:12, maturity_date:'' }];
+        const date = new Date().toISOString().slice(0,10);
+        const next = [...entries, { date, installment_amount:1000, current_value:1000, term_months:12, maturity_date:addMonths(date, 12), maturity_auto:true }];
         setEntries(next);
-        saveEntries('term-deposits', next, Number(apy));
+        persist(next, apy);
     }
     function rm(idx){
         const next = entries.filter((_,i)=>i!==idx);
         setEntries(next);
-        saveEntries('term-deposits', next, Number(apy));
+        persist(next, apy);
     }
     function loadSample(){
         const next = SAMPLE_TD.entries.map(e => ({ ...e }));
         setEntries(next);
         setApy(SAMPLE_TD.apy);
-        saveEntries('term-deposits', next, SAMPLE_TD.apy);
+        persist(next, SAMPLE_TD.apy);
+    }
+    function saveShared() {
+        const l = loadLedgers();
+        l['term-deposits'] = { apy: Number(apy), entries };
+        l.results['term-deposits'] = result;
+        saveLedgers(l);
+        sv.leave();
+    }
+    function backToMine() {
+        const l = loadLedgers();
+        setEntries(l['term-deposits'].entries); setApy(l['term-deposits'].apy); setResult(l.results['term-deposits']); setError(''); setNotice('');
+        sv.leave();
     }
     // Persist imports immediately (navigating away must not lose them)
     // and invalidate the calculated snapshot so the dashboard flags edits.
-    // JSON snapshots may carry apy alongside entries — honor it.
+    // JSON snapshots may carry apy alongside entries, honor it. Importing
+    // is an explicit act on the visitor's own ledger.
     function importRows(rows, apyOverride) {
+        sv.leave();
         const rate = Number.isFinite(Number(apyOverride)) ? Number(apyOverride) : Number(apy);
         setEntries(rows);
         setApy(rate);
@@ -141,7 +180,7 @@ export function TermDeposits({ settings }) {
             data.calculatedAt = new Date().toISOString();
             data.calcSnapshot = calcSnapshot('term-deposits', rows, rate);
             setResult(data);
-            const l=loadLedgers(); l['term-deposits']={apy:Number(rate), entries:rows}; l.results['term-deposits']=data; saveLedgers(l);
+            if (!sv.isActive()) { const l=loadLedgers(); l['term-deposits']={apy:Number(rate), entries:rows}; l.results['term-deposits']=data; saveLedgers(l); }
             if (rowsOverride) setEntries(rowsOverride);
             if (apyOverride !== undefined) setApy(apyOverride);
             requestAnimationFrame(() => {
@@ -157,6 +196,7 @@ export function TermDeposits({ settings }) {
         <${Crumbs} locale=${locale} currentKey="nav.termDeposits" />
         <div class="page-head"><h1>${t(locale, 'nav.termDeposits')}</h1><p class="muted">${t(locale, 'calc.tdSubtitle')} <${InfoTip} locale=${locale} tipKey="glossary.apy" /> <${InfoTip} locale=${locale} tipKey="glossary.depositMaturity" /></p></div>
         <${HowTo} locale=${locale} startOpen=${!result} steps=${[t(locale,'howto.td1'), t(locale,'howto.td2'), t(locale,'howto.td3')]} />
+        ${sv.active && html`<${SharedBanner} locale=${locale} count=${entries.length} mineCount=${loadLedgers()['term-deposits'].entries.length} onSave=${saveShared} onBack=${backToMine} />`}
         <div class="card">
             <label>${t(locale, 'form.apy')} (${t(locale, 'calc.apyHint')}) <${InfoTip} locale=${locale} tipKey="glossary.apy" />
                 <input type="number" min="0" max="100" step="0.01" value=${(Number(apy) * 100).toFixed(2)} onInput=${e=>setApySave((Number(e.target.value) || 0) / 100)} aria-describedby="apy-help" />
@@ -177,9 +217,9 @@ export function TermDeposits({ settings }) {
                     <label>${t(locale, 'form.maturityDate')} <input type="date" value=${e.maturity_date||''} placeholder=${t(locale, 'form.maturityAuto')} onInput=${ev=>upd(idx,'maturity_date',ev.target.value)} /></label>
                 </details>
             </div>`)}
-            <div style="display:flex; gap:8px; flex-wrap:wrap">
+            <div id="td-rows-end" style="display:flex; gap:8px; flex-wrap:wrap">
                 <button class="btn-ghost" onClick=${addRow}>${t(locale, 'common.addRow')}</button>
-                <button class="btn-ghost" onClick=${loadSample}>${t(locale, 'overview.loadDemo')}</button>
+                ${!entries.length && html`<button class="btn-ghost" onClick=${loadSample}>${t(locale, 'overview.loadDemo')}</button>`}
             </div>
             <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; align-items:center">
                 <button onClick=${()=>onCalc()} disabled=${loading}>${loading ? t(locale, 'common.calculating') : t(locale, 'common.calculateReturns')}</button>
@@ -193,7 +233,7 @@ export function TermDeposits({ settings }) {
         ${result && html`<${ResultsSection} locale=${locale} stale=${stale}>
             <${MomentumKpi} ledger=${result.ledger} summary=${result.summary} asset="term-deposits" settings=${settings} />
             <${AssetChart} ledger=${result.ledger} asset="term-deposits" settings=${settings} />
-            <${MaturityPanel} summary=${result.summary} ledger=${result.ledger} settings=${settings} onRollover=${rollover} />
+            <${MaturityPanel} summary=${result.summary} ledger=${result.ledger} settings=${settings} onRollover=${sv.active ? null : rollover} isRolled=${isRolled} />
             <${DepositSchedule} ledger=${result.ledger} monthlyRate=${result.summary.monthly_rate} taxRate=${settings.taxRate ?? 0.2} settings=${settings} />
             <${DepositInterest} ledger=${result.ledger} summary=${result.summary} monthlyRate=${result.summary.monthly_rate} apy=${result.summary.apy} taxRate=${settings.taxRate ?? 0.2} settings=${settings} />
             <div class="summary-cards">

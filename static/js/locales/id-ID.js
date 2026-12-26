@@ -44,6 +44,7 @@ export default {
     staleBody: 'Hitung ulang untuk memperbarui hasil ini.',
   },
   form: {
+    sharesHeld: 'Lembar dimiliki',
     date: 'Tanggal',
     installmentAmount: 'Jumlah Cicilan',
     currentValue: 'Nilai Saat Ini',
@@ -139,6 +140,7 @@ export default {
     requestFailed: 'Permintaan gagal. Tinjau inputmu dan coba lagi.',
   },
   market: {
+    needShares: 'Kode dan dividend yield baris {row} diperbarui. Isi Lembar dimiliki agar Nilai Saat Ini dihitung dari harga terbaru.',
     liveIdxPrice: 'Harga IDX Langsung (Kompas 100 Starter)',
     chooseStockCode: 'Pilih kode saham terlebih dahulu.',
     fetchingQuote: 'Mengambil Kuotasi...',
@@ -146,7 +148,7 @@ export default {
     syncAllPrices: 'Sinkronkan Semua Harga',
     syncingPrices: 'Menyinkronkan Harga...',
     syncNoSymbols: 'Tambahkan kode saham ke minimal satu baris sebelum menyinkronkan.',
-    syncSummary: 'Harga diperbarui untuk {updated} saham, {failed} gagal.',
+    syncSummary: 'Harga diperbarui untuk {updated} saham, {failed} gagal, {skipped} perlu diisi Lembar dimiliki.',
     syncYields: 'Imbal hasil dividen: {yields}',
     dividendYield: 'Imbal Hasil Dividen',
     lastFetched: 'Terakhir Diambil',
@@ -165,6 +167,7 @@ export default {
     codesCount: '{count} kode saham',
   },
   glossary: {
+    sharesHeld: 'Jumlah lembar saham yang kamu pegang pada tanggal ini (1 lot = 100 lembar). Dipakai untuk mengisi Nilai Saat Ini = harga terbaru × lembar.',
     evBreakEven: 'Titik impas: bulan pertama saat total biaya (harga beli, energi, servis, pajak) kedua mobil bersilangan.',
     stockCode:
       'Kode perdagangan saham, mis. BBCA. Akhiran .JK menandakan saham tersebut diperdagangkan di Bursa Efek Indonesia (IDX).',
@@ -268,6 +271,7 @@ export default {
     snapshotNone: 'Tambahkan entri imbal hasil dividen dan hitung untuk melihat estimasi pendapatan dividenmu.',
   },
   depositMaturity: {
+    alreadyRolled: 'Sudah di-rollover',
     title: 'Pelacak Jatuh Tempo & Perpanjangan',
     noData: 'Hitung hasil untuk melihat tanggal jatuh tempo, bunga yang terkumpul, dan saran perpanjangan tiap deposito.',
     maturityDate: 'Tanggal Jatuh Tempo',
@@ -283,7 +287,7 @@ export default {
     daysLeft: '{days} hari tersisa',
     rolloverMatured: 'Jatuh tempo. Perpanjang pokok + bunga atau tarik.',
     rolloverAction: 'Rollover',
-    rolledOver: 'Di-rollover ke baris baru di bawah. Periksa, lalu hitung ulang.',
+    rolledOver: 'Di-rollover ke baris baru tanpa dana baru. Perbarui Nilai Saat Ini sesuai saldo rekening koran, lalu hitung ulang.',
     rolloverSoon: 'Segera jatuh tempo (\\u2248 {value} tersedia untuk diperpanjang).',
     projectedFv: 'Nilai proyeksi',
     endingValue: 'Nilai akhir',
@@ -452,6 +456,10 @@ export default {
     cardOpenBlank: 'Mulai kosong',
   },
   share: {
+    confirmReplace: 'Ganti {mine} baris di catatanmu dengan {count} baris dari tautan ini?',
+    backMine: 'Kembali ke catatanku',
+    saveMine: 'Simpan ke catatanku',
+    viewing: 'Kamu sedang melihat {count} baris dari tautan bersama. Catatanmu sendiri tidak diubah.',
     copyLink: 'Salin Tautan',
     copied: 'Tautan disalin!',
     rowCount: '{count}/120 baris',
@@ -575,6 +583,9 @@ export default {
   },
 
   rentbuy: {
+    cashNoDp: 'Langsung (tanpa uang muka)',
+    cashPaybackAfter: 'Secara kas, uang muka kembali setelah {years} thn {months} bln, tapi sewa + investasi tetap unggul pada kekayaan bersih.',
+    cashPaybackNow: 'Secara kas, beli tanpa uang muka langsung lebih hemat per bulan, tapi sewa + investasi tetap unggul pada kekayaan bersih.',
     subtitle: 'Bandingkan kas sewa dengan cicilan KPR dan temukan tahun beli menyalip sewa.',
     housePrice: 'Harga rumah',
     downPayment: 'Uang muka (DP)',
