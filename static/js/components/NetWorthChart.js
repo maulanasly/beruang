@@ -1,7 +1,7 @@
 import { html } from '../vendor/preact-htm-signals.js';
 import { useChartWidth } from '../chartWidth.js';
 import { t } from '../i18n.js';
-import { formatCurrency, formatCompactCurrency } from '../utils.js';
+import { formatCurrency, formatCompactCurrency, formatAxis, yearLabel } from '../utils.js';
 
 // Zero-dependency SVG net-worth chart: buyer wealth (home equity net of
 // selling friction + invested surplus) vs renter wealth (down payment plus
@@ -30,11 +30,7 @@ export function NetWorthChart({ schedule, breakEvenYear, settings }) {
     const line = arr => arr.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
     const ticks = 4;
     const yTicks = Array.from({ length: ticks + 1 }, (_, i) => lo + (span * i) / ticks);
-    const fmtTick = v => {
-        const a = Math.abs(v);
-        const s = a >= 1000000 ? `${Math.round(v / 1000000)}M` : a >= 1000 ? `${Math.round(v / 1000)}k` : `${Math.round(v)}`;
-        return s;
-    };
+    const fmtTick = v => formatAxis(v, locale);
 
     let cross = null;
     if (Number.isInteger(breakEvenYear) && breakEvenYear >= 0) {
@@ -57,7 +53,7 @@ export function NetWorthChart({ schedule, breakEvenYear, settings }) {
             <path d=${line(rent)} fill="none" style="stroke:var(--chart-orange)" stroke-width="2" />
             ${cross && html`<circle cx=${cross.x} cy=${cross.y} r="4.5" style="fill:var(--success);stroke:var(--surface)" stroke-width="2" />`}
             ${rows.map((r, i) => i % Math.ceil(rows.length / 6) === 0
-                ? html`<text x=${x(i)} y=${h - 8} font-size="9" text-anchor="middle" style="fill:var(--chart-tick)">Y${r.year}</text>`
+                ? html`<text x=${x(i)} y=${h - 8} font-size="9" text-anchor="middle" style="fill:var(--chart-tick)">${yearLabel(r.year, locale)}</text>`
                 : '')}
         </svg>
         <div class="muted chart-legend">

@@ -1,7 +1,7 @@
 import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { t } from '../i18n.js';
 import { fetchDividendYields } from '../api.js';
-import { formatCurrency, formatPercent } from '../utils.js';
+import { formatCurrency, formatPercent, errorMessage } from '../utils.js';
 
 export function DividendFocus({ settings, onApply }) {
     const locale = settings.locale;
@@ -18,7 +18,7 @@ export function DividendFocus({ settings, onApply }) {
             const data = await fetchDividendYields(10);
             setItems(data.items || []); setAsOf(data.as_of || null);
             setStale(!!data.delayed);
-        } catch (e) { setError(e.message); setItems([]); }
+        } catch (e) { setError(errorMessage(e, settings.locale)); setItems([]); }
         finally { setLoading(false); }
     }
     // Discovery aid, not part of the ledger task: collapsed by default and

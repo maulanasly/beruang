@@ -1,7 +1,7 @@
 import { html } from '../vendor/preact-htm-signals.js';
 import { useChartWidth } from '../chartWidth.js';
 import { t } from '../i18n.js';
-import { formatCurrency, formatCompactCurrency } from '../utils.js';
+import { formatCurrency, formatCompactCurrency, formatAxis, monthLabel } from '../utils.js';
 
 // Zero-dependency SVG coupon chart: cumulative net coupons climbing
 // toward the flat total-received line over the bond tenor. Same SVG
@@ -25,7 +25,7 @@ export function BondChart({ schedule, totalReceived, settings }) {
     const line = arr => arr.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
     const ticks = 4;
     const yTicks = Array.from({ length: ticks + 1 }, (_, i) => Math.round((max * i) / ticks));
-    const fmtTick = v => v >= 1000000000 ? `${Math.round(v / 1000000000)}B` : v >= 1000000 ? `${Math.round(v / 1000000)}M` : v >= 1000 ? `${Math.round(v / 1000)}k` : `${v}`;
+    const fmtTick = v => formatAxis(v, locale);
 
     const svgLabel = `${t(locale, 'bonds.chartTitle')}: ${cumLabel} vs ${targetLabel}`;
     return html`<div class="card">
@@ -39,7 +39,7 @@ export function BondChart({ schedule, totalReceived, settings }) {
             <path d=${line(target)} fill="none" style="stroke:var(--chart-tick)" stroke-width="1" stroke-dasharray="4 3" />
             <path d=${line(cum)} fill="none" style="stroke:var(--chart-blue)" stroke-width="2" />
             ${rows.map((r, i) => i % Math.ceil(rows.length / 6) === 0
-                ? html`<text x=${x(i)} y=${h - 8} font-size="9" text-anchor="middle" style="fill:var(--chart-tick)">M${r.month}</text>`
+                ? html`<text x=${x(i)} y=${h - 8} font-size="9" text-anchor="middle" style="fill:var(--chart-tick)">${monthLabel(r.month, locale)}</text>`
                 : '')}
         </svg>
         <div class="muted chart-legend">

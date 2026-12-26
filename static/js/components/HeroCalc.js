@@ -1,6 +1,6 @@
 import { html, useState } from '../vendor/preact-htm-signals.js';
 import { calculateReturns } from '../api.js';
-import { formatRate } from '../utils.js';
+import { formatRate, errorMessage } from '../utils.js';
 import { t } from '../i18n.js';
 import { AmountInput } from './AmountInput.js';
 import { navigate } from '../router.js';
@@ -41,7 +41,7 @@ export function HeroCalc({ settings }) {
             const data = await calculateReturns('mutual-funds', { entries: buildEntries() });
             // No solvable rate is still an answer: show "Not meaningful", not silence.
             setXirr(data.summary.xirr ?? Infinity);
-        } catch (e) { setError(e.detail ? JSON.stringify(e.detail) : e.message); }
+        } catch (e) { setError(errorMessage(e, locale)); }
         finally { setLoading(false); }
     }
 

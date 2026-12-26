@@ -1,6 +1,7 @@
 import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { rentBuyComparison } from '../api.js';
-import { formatCurrency, formatCompactCurrency } from '../utils.js';
+import { formatCurrency, formatCompactCurrency, yearLabel, errorMessage, formatFixed } from '../utils.js';
+import { fieldError } from '../validate.js';
 import { t } from '../i18n.js';
 import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink } from '../share.js';
@@ -80,12 +81,43 @@ function dpEffective(f) {
 // legacy links carry fractions and get ×100 on the rate fields.
 function migrateShared(inputs) {
     const out = { ...FORM_DEFAULTS, ...inputs };
-    if (out.rates_pct !== 1) {
+    if (inputs.rates_pct !== 1) {
+        // Only keys the link actually carried are fractions; defaults that
+        // filled the gaps are already percent (5 must not become 500).
         for (const key of RATE_FIELDS) {
-            if (Number.isFinite(Number(out[key]))) out[key] = Number(out[key]) * 100;
+            if (key in inputs && Number.isFinite(Number(inputs[key]))) out[key] = Number(inputs[key]) * 100;
         }
     }
     return out;
+}
+
+// Mirrors src/calc/rentbuy.rs bounds (rates on screen are percent).
+const RULES = [
+    { key: 'house_price', label: 'rentbuy.housePrice', min: 0, gt: true },
+    { key: 'mortgage_rate_annual', label: 'rentbuy.mortgageRate', min: 0, max: 100 },
+    { key: 'tenor_years', label: 'rentbuy.tenorYears', min: 1, max: 30, int: true },
+    { key: 'rent_per_month', label: 'rentbuy.rentPerMonth', min: 0 },
+    { key: 'other_buy_costs_per_month', label: 'rentbuy.otherBuyCosts', min: 0 },
+    { key: 'home_appreciation_annual', label: 'rentbuy.appreciation', min: 0, max: 100 },
+    { key: 'rent_growth_annual', label: 'rentbuy.rentGrowth', min: 0, max: 100 },
+    { key: 'other_growth_annual', label: 'rentbuy.otherGrowth', min: 0, max: 100 },
+    { key: 'invest_return_annual', label: 'rentbuy.investReturn', min: 0, max: 100 },
+    { key: 'closing_costs', label: 'rentbuy.closingCosts', min: 0 },
+    { key: 'selling_cost_rate', label: 'rentbuy.sellingRate', min: 0, max: 100 },
+    { key: 'wait_years', label: 'rentbuy.waitYears', min: 0, max: 10, int: true },
+    { key: 'gross_monthly_income', label: 'rentbuy.income', min: 0 },
+];
+
+function rentBuyError(inputs, locale) {
+    const base = fieldError(inputs, RULES, locale);
+    if (base) return base;
+    const dpBad = inputs.dp_mode === 'percent'
+        ? fieldError(inputs, [{ key: 'dp_percent', label: 'rentbuy.downPayment', min: 0, max: 100 }], locale)
+        : fieldError(inputs, [{ key: 'down_payment', label: 'rentbuy.downPayment', min: 0 }], locale);
+    if (dpBad) return dpBad;
+    if (dpEffective(inputs) > Number(inputs.house_price)) return t(locale, 'validate.dpAbovePrice');
+    if (Number(inputs.wait_years) >= Number(inputs.tenor_years)) return t(locale, 'validate.waitBelowTenor');
+    return '';
 }
 
 export function RentVsBuy({ settings }) {
@@ -123,6 +155,10 @@ export function RentVsBuy({ settings }) {
         // Old share links may lack newer keys; fall back to defaults
         // instead of sending NaN.
         const inputs = inputsOverride ? migrateShared(inputsOverride) : { ...form };
+        // Show shared inputs even when they fail validation.
+        if (inputsOverride) setForm({ ...inputs });
+        const invalid = rentBuyError(inputs, locale);
+        if (invalid) { setError(invalid); return; }
         setLoading(true); setError('');
         try {
             const payload = Object.fromEntries(
@@ -133,15 +169,6 @@ export function RentVsBuy({ settings }) {
                         : RATE_FIELDS.includes(key) ? Number(inputs[key]) / 100 : Number(inputs[key]),
                 ]),
             );
-            if (inputs.dp_mode === 'percent' && !(Number(inputs.dp_percent) >= 0 && Number(inputs.dp_percent) <= 100)) {
-                throw new Error(t(locale, 'error.validationFailed'));
-            }
-            if (RATE_FIELDS.some((key) => !(Number(inputs[key]) >= 0 && Number(inputs[key]) <= 100))) {
-                throw new Error(t(locale, 'error.validationFailed'));
-            }
-            if (API_FIELDS.some((key) => !Number.isFinite(payload[key]) || payload[key] < 0)) {
-                throw new Error(t(locale, 'error.validationFailed'));
-            }
             const data = await rentBuyComparison(payload);
             data.calculatedAt = new Date().toISOString();
             data.waitYears = payload.wait_years;
@@ -152,9 +179,8 @@ export function RentVsBuy({ settings }) {
             };
             setResult(data);
             setCalculatedInputs(JSON.stringify(inputs));
-            if (inputsOverride) setForm({ ...inputs });
             requestAnimationFrame(() => { document.querySelector('[data-results]')?.scrollIntoView(); document.getElementById('results-heading')?.focus({ preventScroll: true }); });
-        } catch (e) { setError(e.detail ? JSON.stringify(e.detail) : e.message); }
+        } catch (e) { setError(errorMessage(e, locale)); }
         finally { setLoading(false); }
     }
 
@@ -203,7 +229,7 @@ export function RentVsBuy({ settings }) {
             .sort((a, b) => a.appreciation - b.appreciation);
         if (!cands.length) return null;
         return t(locale, 'rentbuy.flipHint', {
-            pct: (cands[0].appreciation * 100).toFixed(0),
+            pct: formatFixed(cands[0].appreciation * 100, locale, 0),
             year: cands[0].break_even_year,
         });
     }
@@ -257,14 +283,14 @@ export function RentVsBuy({ settings }) {
         const req = result.required_appreciation;
         if (req == null) return t(locale, 'rentbuy.sigRequiredNever');
         if (req <= 0) return t(locale, 'rentbuy.sigRequiredZero');
-        return t(locale, 'rentbuy.sigRequired', { pct: (req * 100).toFixed(1) });
+        return t(locale, 'rentbuy.sigRequired', { pct: formatFixed(req * 100, locale, 1) });
     }
 
     function maxInvestLine() {
         const mi = result.max_invest_return;
         if (mi == null) return t(locale, 'rentbuy.sigMaxInvestNone');
         if (mi >= 1) return t(locale, 'rentbuy.sigMaxInvestAll');
-        return t(locale, 'rentbuy.sigMaxInvest', { pct: (mi * 100).toFixed(1) });
+        return t(locale, 'rentbuy.sigMaxInvest', { pct: formatFixed(mi * 100, locale, 1) });
     }
 
     function affordBand(share) {
@@ -281,16 +307,16 @@ export function RentVsBuy({ settings }) {
         return html`<div class="card">
             <div class="smallcaps">${t(locale, 'rentbuy.sigTitle')}</div>
             <div style="display:grid; gap:8px; margin-top:8px; font-size:var(--fs-sm)">
-                <div style="display:flex; justify-content:space-between; gap:8px"><span>${t(locale, 'rentbuy.sigPriceToRent')}</span><span class="num">${result.price_to_rent == null ? '-' : `${result.price_to_rent.toFixed(1)}× · ${(100 / result.price_to_rent).toFixed(1)}% ${t(locale, 'rentbuy.sigYield')}`}
+                <div style="display:flex; justify-content:space-between; gap:8px"><span>${t(locale, 'rentbuy.sigPriceToRent')}</span><span class="num">${result.price_to_rent == null ? '-' : `${formatFixed(result.price_to_rent, locale, 1)}× · ${formatFixed(100 / result.price_to_rent, locale, 1)}% ${t(locale, 'rentbuy.sigYield')}`}
                     ${band && html`<span style=${`color:${band.color}; font-weight:700`}> · ${t(locale, band.key)}</span>`}</span></div>
-                <div style="display:flex; justify-content:space-between; gap:8px"><span>${t(locale, 'rentbuy.sigPaymentToRent')}</span><span class="num">${result.payment_to_rent == null ? '-' : `${result.payment_to_rent.toFixed(2)}×`}</span></div>
+                <div style="display:flex; justify-content:space-between; gap:8px"><span>${t(locale, 'rentbuy.sigPaymentToRent')}</span><span class="num">${result.payment_to_rent == null ? '-' : `${formatFixed(result.payment_to_rent, locale, 2)}×`}</span></div>
                 <div>${requiredLine()}</div>
                 <div>${maxInvestLine()}</div>
                 ${rec !== 0 && html`<div>${rec == null ? t(locale, 'rentbuy.sigClosingNever') : t(locale, 'rentbuy.sigClosing', { years: rec })}</div>`}
                 ${result.wait_advantage_vs_buy_now != null && html`<div style=${`color:${result.wait_advantage_vs_buy_now >= 0 ? 'var(--success)' : 'var(--danger)'}; font-weight:600`}>
                     ${t(locale, 'rentbuy.sigWait', { years: result.waitYears, amount: cc(result.wait_advantage_vs_buy_now) })}</div>`}
                 ${ab && html`<div>
-                    <div style="display:flex; justify-content:space-between; gap:8px"><span>${t(locale, 'rentbuy.sigAfford')}</span><span class="num" style=${`color:${ab.color}; font-weight:700`}>${(share * 100).toFixed(0)}% · ${t(locale, ab.key)}</span></div>
+                    <div style="display:flex; justify-content:space-between; gap:8px"><span>${t(locale, 'rentbuy.sigAfford')}</span><span class="num" style=${`color:${ab.color}; font-weight:700`}>${formatFixed(share * 100, locale, 0)}% · ${t(locale, ab.key)}</span></div>
                     <div style="height:10px; border-radius:999px; background:var(--chart-track); overflow:hidden; margin-top:4px"><div style="height:100%; width:${Math.min(share * 100, 100).toFixed(1)}%; background:${ab.color}"></div></div>
                 </div>`}
                 <div class="muted" style="font-size:var(--fs-sm)">${t(locale, 'rentbuy.method')}</div>
@@ -303,7 +329,7 @@ export function RentVsBuy({ settings }) {
     function whyLine() {
         const w = result.whyInputs;
         if (!w) return null;
-        const f = (x) => (x * 100).toFixed(1);
+        const f = (x) => formatFixed(x * 100, locale, 1);
         const crossed = result.net_worth_break_even_year != null;
         if (!crossed) {
             if (w.i >= w.g && w.i >= w.r) return t(locale, 'rentbuy.whyInvestLeads', { i: f(w.i), g: f(w.g), r: f(w.r) });
@@ -365,10 +391,10 @@ export function RentVsBuy({ settings }) {
             <div class="summary-cards">
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.monthlyBuy')}</div><div class="amount" title=${full(result.monthly_buy)}>${cc(result.monthly_buy)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.monthlyRent')}</div><div class="amount" title=${full(result.monthly_rent)}>${cc(result.monthly_rent)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.saving')}</div><div class="amount" title=${full(result.monthly_saving)} style="color:${result.monthly_saving >= 0 ? 'var(--success)' : 'var(--danger)'}">${result.monthly_saving >= 0 ? '▲ ' : '▼ '}${cc(result.monthly_saving)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, result.monthly_saving >= 0 ? 'rentbuy.saving' : 'rentbuy.buyCostsMore')}</div><div class="amount" title=${full(Math.abs(result.monthly_saving))} style="color:${result.monthly_saving >= 0 ? 'var(--success)' : 'var(--danger)'}">${result.monthly_saving >= 0 ? '▲ ' : '▼ '}${cc(Math.abs(result.monthly_saving))}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.upfront')}</div><div class="amount" title=${full(result.upfront_buy)} style="font-size:var(--fs-md)">${cc(result.upfront_buy)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.cashPayback')} <${InfoTip} locale=${locale} tipKey="glossary.roi" /></div><div class="amount" style="font-size:var(--fs-md)">${result.break_even_months == null ? t(locale, 'rentbuy.breakEvenNever') : result.break_even_months === 0 ? t(locale, 'rentbuy.cashNoDp') : t(locale, 'rentbuy.breakEvenMonths', { months: result.break_even_months })}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.wealthCrossover')}</div><div class="amount" style="font-size:var(--fs-md)">${result.net_worth_break_even_year == null ? t(locale, 'rentbuy.sensNever') : `Y${result.net_worth_break_even_year}`}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.wealthCrossover')}</div><div class="amount" style="font-size:var(--fs-md)">${result.net_worth_break_even_year == null ? t(locale, 'rentbuy.sensNever') : yearLabel(result.net_worth_break_even_year, locale)}</div></div>
             </div>
             <details>
                 <summary style="cursor:pointer; font-size:var(--fs-sm)">${t(locale, 'rentbuy.cashDetails')}</summary>
@@ -380,14 +406,14 @@ export function RentVsBuy({ settings }) {
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.interestPaid')}</div><div class="amount" title=${full(result.total_interest_paid)} style="font-size:var(--fs-md)">${cc(result.total_interest_paid)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.buyerNw')}</div><div class="amount" title=${full(result.end_buyer_net_worth)} style="font-size:var(--fs-md)">${cc(result.end_buyer_net_worth)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.renterNw')}</div><div class="amount" title=${full(result.end_renter_net_worth)} style="font-size:var(--fs-md)">${cc(result.end_renter_net_worth)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.netAdvantage')}</div><div class="amount" title=${full(adv)} style="font-size:var(--fs-md); color:${adv >= 0 ? 'var(--success)' : 'var(--danger)'}">${adv >= 0 ? '▲ ' : '▼ '}${cc(adv)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, adv >= 0 ? 'rentbuy.netAdvantageBuy' : 'rentbuy.netAdvantageRent')}</div><div class="amount" title=${full(Math.abs(adv))} style="font-size:var(--fs-md); color:${adv >= 0 ? 'var(--success)' : 'var(--danger)'}">${adv >= 0 ? '▲ ' : '▼ '}${cc(Math.abs(adv))}</div></div>
             </div>
             ${Array.isArray(result.sensitivity) && result.sensitivity.length > 0 && html`<div class="card">
                 <div class="smallcaps">${t(locale, 'rentbuy.sensTitle')}</div>
                 <div class="muted" style="font-size:var(--fs-sm); margin-top:4px">${t(locale, 'rentbuy.sensCaption')}</div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px">
                     ${result.sensitivity.map((pt) => html`<span style="display:inline-block; padding:2px 10px; border-radius:999px; font-size:var(--fs-sm); background:var(--chart-track); white-space:nowrap">
-                        ${(pt.appreciation * 100).toFixed(0)}%: ${pt.break_even_year == null ? t(locale, 'rentbuy.sensNever') : `Y${pt.break_even_year}`}
+                        ${formatFixed(pt.appreciation * 100, locale, 0)}%: ${pt.break_even_year == null ? t(locale, 'rentbuy.sensNever') : yearLabel(pt.break_even_year, locale)}
                     </span>`)}
                 </div>
             </div>`}

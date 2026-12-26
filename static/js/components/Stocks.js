@@ -1,7 +1,7 @@
 import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { loadLedgers, saveLedgers, saveEntries, SAMPLE_STOCKS } from '../store.js';
 import { calculateReturns, fetchQuote, searchIdx } from '../api.js';
-import { formatCurrency, formatPercent, displaySymbol } from '../utils.js';
+import { formatCurrency, formatPercent, displaySymbol, errorMessage } from '../utils.js';
 import { LedgerTable, SummaryCards } from './AssetForm.js';
 import { DividendFocus } from './DividendFocus.js';
 import { PriceHistory } from './PriceHistory.js';
@@ -30,7 +30,10 @@ export function Stocks({ settings }) {
     const [quoteSym, setQuoteSym] = useState('BBCA.JK');
     const [lastQuote, setLastQuote] = useState(null);
     const [quoteLoading, setQuoteLoading] = useState(false);
-    const [quoteStatus, setQuoteStatus] = useState('');
+    const [quoteStatus, setQuoteStatusRaw] = useState('');
+    const [quoteIsError, setQuoteIsError] = useState(false);
+    // Any new status resets the error flag; failures set it right after.
+    const setQuoteStatus = (msg) => { setQuoteStatusRaw(msg); setQuoteIsError(false); };
     const [targetRow, setTargetRow] = useState(null); // null = last row
     const [suggestions, setSuggestions] = useState([]);
     const [showSugg, setShowSugg] = useState(false);
@@ -86,7 +89,7 @@ export function Stocks({ settings }) {
         try {
             const q = await fetchQuote(quoteSym.trim());
             setLastQuote(q);
-        } catch (e) { setQuoteStatus(e.message); }
+        } catch (e) { setQuoteStatus(errorMessage(e, locale)); setQuoteIsError(true); }
         finally { setQuoteLoading(false); }
     }
 
@@ -120,7 +123,7 @@ export function Stocks({ settings }) {
             setQuoteStatus(valued
                 ? t(locale, 'market.updatedRow', { row: idx + 1, symbol: q.symbol, currency: q.currency })
                 : t(locale, 'market.needShares', { row: idx + 1 }));
-        } catch (e) { setQuoteStatus(e.message); }
+        } catch (e) { setQuoteStatus(errorMessage(e, locale)); setQuoteIsError(true); }
         finally { setQuoteLoading(false); }
     }
 
@@ -202,7 +205,7 @@ export function Stocks({ settings }) {
                 document.querySelector('[data-results]')?.scrollIntoView();
                 document.getElementById('results-heading')?.focus({ preventScroll: true });
             });
-        }catch(e){ setError(e.detail ? JSON.stringify(e.detail) : e.message); } finally{ setLoading(false); }
+        }catch(e){ setError(errorMessage(e, locale)); } finally{ setLoading(false); }
     }
     async function syncAll(){
         const symbols = [...new Set(entries.map(e=>e.symbol).filter(Boolean))];
@@ -273,7 +276,9 @@ export function Stocks({ settings }) {
                 <button class="btn-ghost btn-sm" onClick=${syncAll} disabled=${syncing}>${syncing ? t(locale, 'market.syncingPrices') : t(locale, 'market.syncAllPrices')}</button>
                 ${lastQuote && html`<span class="muted" style="font-size:var(--fs-sm)">${t(locale, 'market.lastFetched')}: <strong>${formatCurrency(lastQuote.price, locale, lastQuote.currency)}</strong> ${show(lastQuote.symbol)}${typeof lastQuote.dividend_yield === 'number' ? ` · ${t(locale, 'market.dividendYield')} ${formatPercent(lastQuote.dividend_yield, locale)}` : ''}${lastQuote.delayed ? ` · ${t(locale, 'market.delayedAsOf', { date: lastQuote.as_of })}` : ''}</span>`}
             </div>
-            ${quoteStatus && html`<p class="muted" style="font-size:var(--fs-sm)">${quoteStatus}</p>`}
+            ${quoteStatus && (quoteIsError
+                ? html`<p style="font-size:var(--fs-sm); color:var(--danger)" role="alert">${quoteStatus}</p>`
+                : html`<p class="muted" style="font-size:var(--fs-sm)" role="status">${quoteStatus}</p>`)}
             ${syncMsg && html`<p class="muted" style="font-size:var(--fs-sm)">${syncMsg}</p>`}
         </details>
         <div class="card">

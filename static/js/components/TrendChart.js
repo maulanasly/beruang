@@ -1,7 +1,7 @@
 import { html } from '../vendor/preact-htm-signals.js';
 import { useChartWidth } from '../chartWidth.js';
 import { t } from '../i18n.js';
-import { formatCurrency } from '../utils.js';
+import { formatCurrency, formatAxis } from '../utils.js';
 
 // Zero-dependency SVG line chart: cumulative invested vs portfolio value.
 // Mirrors monthly-logs Chart.js canvas pattern (no npm).
@@ -20,7 +20,7 @@ export function TrendChart({ labels, invested, values, settings }) {
     const line = arr => arr.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
     const ticks = 4;
     // Same short-scale ticks as the other charts (Rp12M, not 12266k).
-    const fmtTick = v => v >= 1000000000 ? `${+(v / 1000000000).toFixed(1)}B` : v >= 1000000 ? `${+(v / 1000000).toFixed(1)}M` : v >= 1000 ? `${Math.round(v / 1000)}k` : `${v}`;
+    const fmtTick = v => formatAxis(v, locale);
     const yTicks = Array.from({ length: ticks + 1 }, (_, i) => Math.round((max * i) / ticks));
 
     const svgLabel = `${t(locale, 'chart.title')}: ${t(locale, 'chart.seriesInvested')} vs ${t(locale, 'chart.seriesValue')}`;

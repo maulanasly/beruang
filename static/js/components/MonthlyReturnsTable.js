@@ -1,6 +1,6 @@
 import { html } from '../vendor/preact-htm-signals.js';
 import { t } from '../i18n.js';
-import { formatPercent } from '../utils.js';
+import { formatPercent, formatDate } from '../utils.js';
 
 function cell(v, settings) {
     if (v == null) return html`<td class="num muted">-</td>`;
@@ -22,7 +22,7 @@ export function MonthlyReturnsTable({ monthly, settings }) {
             <thead><tr><th scope="col">${t(locale, 'monthlyReturns.month')}</th><th scope="col" class="num">${LABELS['mutual-funds']}</th><th scope="col" class="num">${LABELS.stocks}</th><th scope="col" class="num">${LABELS['term-deposits']}</th><th scope="col" class="num">${t(locale, 'monthlyReturns.portfolio')}</th></tr></thead>
             <tbody>
                 ${monthly.months.map((m, i) => html`<tr>
-                    <td>${m}</td>
+                    <th scope="row" style="background:none; text-transform:none; letter-spacing:0; font-size:var(--fs-base); color:var(--ink); font-weight:500">${formatDate(m, locale)}</th>
                     ${cell(monthly.byAsset['mutual-funds'][i], settings)}
                     ${cell(monthly.byAsset.stocks[i], settings)}
                     ${cell(monthly.byAsset['term-deposits'][i], settings)}

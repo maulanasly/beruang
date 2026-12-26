@@ -1,6 +1,7 @@
 import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { flatLoanComparison } from '../api.js';
-import { formatCurrency, formatCompactCurrency, formatPercent } from '../utils.js';
+import { formatCurrency, formatCompactCurrency, formatPercent, errorMessage, formatFixed } from '../utils.js';
+import { fieldError } from '../validate.js';
 import { t } from '../i18n.js';
 import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink } from '../share.js';
@@ -20,6 +21,15 @@ const FIELDS = [
 
 // Percent on screen, fractions on the wire (same convention as rent-buy).
 const RATE_FIELDS = ['flat_rate_annual'];
+
+// Mirrors src/calc/flatloan.rs bounds (rate on screen is percent).
+const RULES = [
+    { key: 'price', label: 'flatloan.price', min: 0, gt: true },
+    { key: 'down_payment', label: 'flatloan.downPayment', min: 0 },
+    { key: 'flat_rate_annual', label: 'flatloan.flatRate', min: 0, max: 100 },
+    { key: 'tenor_months', label: 'flatloan.tenorMonths', min: 1, max: 360, int: true },
+    { key: 'upfront_fees', label: 'flatloan.upfrontFees', min: 0 },
+];
 
 const DEFAULTS = {
     price: 150000000, down_payment: 30000000,
@@ -46,6 +56,12 @@ export function FlatLoan({ settings }) {
 
     async function onCompare(inputsOverride) {
         const inputs = { ...DEFAULTS, ...(inputsOverride || form) };
+        // Show shared inputs even when they fail validation, so the error
+        // refers to values the user can see.
+        if (inputsOverride) setForm({ ...inputs });
+        const invalid = fieldError(inputs, RULES, locale)
+            || (Number(inputs.down_payment) >= Number(inputs.price) ? t(locale, 'validate.dpBelowPrice') : '');
+        if (invalid) { setError(invalid); return; }
         setLoading(true); setError('');
         try {
             const payload = Object.fromEntries(
@@ -54,20 +70,13 @@ export function FlatLoan({ settings }) {
                     RATE_FIELDS.includes(key) ? Number(inputs[key]) / 100 : Number(inputs[key]),
                 ]),
             );
-            if (!(Number(inputs.flat_rate_annual) >= 0 && Number(inputs.flat_rate_annual) <= 100)) {
-                throw new Error(t(locale, 'error.validationFailed'));
-            }
-            if (FIELDS.some(([key]) => !Number.isFinite(payload[key]) || payload[key] < 0)) {
-                throw new Error(t(locale, 'error.validationFailed'));
-            }
             const data = await flatLoanComparison(payload);
             data.calculatedAt = new Date().toISOString();
             data.flatPct = Number(inputs.flat_rate_annual);
             setResult(data);
             setCalculatedInputs(JSON.stringify(inputs));
-            if (inputsOverride) setForm({ ...inputs });
             requestAnimationFrame(() => { document.querySelector('[data-results]')?.scrollIntoView(); document.getElementById('results-heading')?.focus({ preventScroll: true }); });
-        } catch (e) { setError(e.detail ? JSON.stringify(e.detail) : e.message); }
+        } catch (e) { setError(errorMessage(e, locale)); }
         finally { setLoading(false); }
     }
 
@@ -98,7 +107,7 @@ export function FlatLoan({ settings }) {
             <h2 id="results-heading" class="results-heading" tabindex="-1">${t(locale, 'results.title')}</h2>
             <${ResultStatus} locale=${locale} stale=${stale} />
             <div class="card" style="border-left:4px solid var(--danger)">
-                <div class="amount" style="font-size:var(--fs-lg); color:var(--danger)">${t(locale, 'flatloan.verdict', { flat: result.flatPct, eff: (result.effective_annual_nominal * 100).toFixed(1) })}</div>
+                <div class="amount" style="font-size:var(--fs-lg); color:var(--danger)">${t(locale, 'flatloan.verdict', { flat: formatFixed(result.flatPct, locale, 1), eff: formatFixed(result.effective_annual_nominal * 100, locale, 1) })}</div>
                 <div class="muted" style="font-size:var(--fs-sm); margin-top:4px">${t(locale, 'flatloan.method')}</div>
             </div>
             <div class="summary-cards">
@@ -107,7 +116,7 @@ export function FlatLoan({ settings }) {
                 <div class="card"><div class="smallcaps">${t(locale, 'flatloan.totalPayable')}</div><div class="amount" title=${full(result.total_payable)}>${cc(result.total_payable)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'flatloan.nominalAnnual')}</div><div class="amount" style="font-size:var(--fs-md)">${formatPercent(result.effective_annual_nominal, locale)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'flatloan.aprAnnual')}</div><div class="amount" style="font-size:var(--fs-md)">${formatPercent(result.effective_annual_rate, locale)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'flatloan.multiple')}</div><div class="amount" style="font-size:var(--fs-md)">${result.true_cost_multiple.toFixed(3)}×</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'flatloan.multiple')}</div><div class="amount" style="font-size:var(--fs-md)">${formatFixed(result.true_cost_multiple, locale, 3)}×</div></div>
             </div>
             <${FlatLoanChart} schedule=${result.schedule} totalPayable=${result.total_payable} settings=${settings} />
         </div>`}

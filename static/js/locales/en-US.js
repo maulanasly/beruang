@@ -90,6 +90,8 @@ export default {
     totalContribution: 'Total Contribution',
   },
   chart: {
+    month: 'Mo{n}',
+    year: 'Y{n}',
     title: 'Capital Invested vs Current Market Value',
     seriesInvested: 'Total Contribution',
     seriesValue: 'Current Market Value',
@@ -132,12 +134,16 @@ export default {
     empty: 'Fill the rows above and click Calculate Returns to see your monthly ledger here.',
   },
   error: {
+    network: 'Could not reach the server. Check your internet connection.',
+    server: 'Something went wrong on the server. Please try again.',
+    market504: 'Market data took too long to respond. Please try again.',
+    market502: 'Market data is unavailable right now. Please try again shortly.',
+    rejected: 'The server rejected this input. Please check the numbers and dates you entered.',
     atLeastOneRow: 'At least one ledger row is required.',
     everyRowDate: 'Every row must include a date.',
     badApy: 'APY must be between 0% and 100%.',
     badAmount: 'Amounts must not be negative.',
     badMaturity: 'Maturity date must be on or after the start date.',
-    validationFailed: 'Validation failed. Please fix the following fields.',
     requestFailed: 'Request failed. Please review your input and try again.',
   },
   market: {
@@ -455,6 +461,23 @@ export default {
     cardOpenSample: 'Try with example',
     cardOpenBlank: 'Start blank',
   },
+  validate: {
+    debtMin: '{debt}: the minimum payment must be more than the first month\'s interest ({amount}), or the debt never shrinks.',
+    debtName: '{debt}: a name is required (up to 64 characters).',
+    debtCount: 'Enter between 1 and 12 debts.',
+    waitBelowTenor: 'Years to wait must be less than the mortgage tenor.',
+    dpAbovePrice: 'Down payment cannot exceed the house price.',
+    dpBelowPrice: 'Down payment must be less than the price.',
+    max: '{field} can be at most {max}.',
+    gt: '{field} must be greater than {min}.',
+    min: '{field} must be at least {min}.',
+    int: '{field} must be a whole number.',
+    number: '{field} must be a number.',
+  },
+  summary: {
+    totalInstallments: 'Total installments',
+    totalContribution: 'Total contribution (installments + purchases)',
+  },
   share: {
     confirmReplace: 'Replace the {mine} rows in your records with the {count} rows from this link?',
     backMine: 'Back to my records',
@@ -583,6 +606,9 @@ export default {
   },
 
   rentbuy: {
+    netAdvantageRent: 'Renting ahead (net worth)',
+    netAdvantageBuy: 'Buying ahead (net worth)',
+    buyCostsMore: 'Buying costs more per month',
     cashNoDp: 'Immediate (no down payment)',
     cashPaybackAfter: 'On cash alone, the down payment is won back after {years}y {months}m, but renting + investing still ends with more net worth.',
     cashPaybackNow: 'On cash alone, buying with no down payment is cheaper per month, but renting + investing still ends with more net worth.',
@@ -693,6 +719,8 @@ export default {
   },
 
   bonds: {
+    capitalLoss: 'Price loss',
+    capitalGainUp: 'Price gain',
     subtitle: 'Fixed-coupon retail bonds (ORI/SR style): monthly coupons, 10% final tax, yield to maturity.',
     nominal: 'Nominal (face value)',
     coupon: 'Coupon (% / year)',
@@ -716,6 +744,8 @@ export default {
   },
 
   debt: {
+    verdictSaveMonths: 'Avalanche is debt-free {months} months sooner',
+    verdictSaveAmount: 'Avalanche saves {amount} in interest',
     subtitle: 'List every debt once. Avalanche attacks the highest rate; snowball clears the smallest first.',
     debtN: 'Debt {n}',
     debtName: 'Name',
@@ -737,7 +767,7 @@ export default {
     snowball: 'Snowball · smallest first',
     monthsFree: 'Debt-free in {months} months',
     planInterest: 'Total interest:',
-    firstWin: 'first win M{month}',
+    firstWin: 'first win in month {month}',
     chartTitle: 'Remaining balance: avalanche vs snowball',
   },
 

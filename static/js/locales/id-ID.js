@@ -89,6 +89,8 @@ export default {
     totalContribution: 'Total Kontribusi',
   },
   chart: {
+    month: 'Bln{n}',
+    year: 'Th{n}',
     title: 'Modal Diinvestasikan vs Nilai Pasar Saat Ini',
     seriesInvested: 'Total Kontribusi',
     seriesValue: 'Nilai Pasar Saat Ini',
@@ -131,12 +133,16 @@ export default {
     empty: 'Isi baris di atas dan klik Hitung Hasil untuk melihat catatan bulananmu di sini.',
   },
   error: {
+    network: 'Tidak dapat terhubung ke server. Periksa koneksi internetmu.',
+    server: 'Terjadi kesalahan di server. Coba lagi.',
+    market504: 'Data pasar terlalu lama merespons. Coba lagi.',
+    market502: 'Data pasar sedang tidak tersedia. Coba lagi beberapa saat lagi.',
+    rejected: 'Server menolak input ini. Periksa kembali angka dan tanggal yang diisi.',
     atLeastOneRow: 'Setidaknya satu baris catatan diperlukan.',
     everyRowDate: 'Setiap baris harus menyertakan tanggal.',
     badApy: 'APY harus antara 0% dan 100%.',
     badAmount: 'Nominal tidak boleh negatif.',
     badMaturity: 'Tanggal jatuh tempo harus pada atau setelah tanggal mulai.',
-    validationFailed: 'Validasi gagal. Mohon perbaiki bidang berikut.',
     requestFailed: 'Permintaan gagal. Tinjau inputmu dan coba lagi.',
   },
   market: {
@@ -455,6 +461,23 @@ export default {
     cardOpenSample: 'Coba dengan contoh',
     cardOpenBlank: 'Mulai kosong',
   },
+  validate: {
+    debtMin: '{debt}: cicilan minimum harus lebih besar dari bunga bulan pertama ({amount}), kalau tidak utangnya tidak pernah berkurang.',
+    debtName: '{debt}: nama wajib diisi (maksimal 64 karakter).',
+    debtCount: 'Isi 1 sampai 12 utang.',
+    waitBelowTenor: 'Tahun menunda harus lebih kecil dari tenor KPR.',
+    dpAbovePrice: 'Uang muka tidak boleh melebihi harga rumah.',
+    dpBelowPrice: 'Uang muka harus lebih kecil dari harga.',
+    max: '{field} maksimal {max}.',
+    gt: '{field} harus lebih dari {min}.',
+    min: '{field} minimal {min}.',
+    int: '{field} harus bilangan bulat.',
+    number: '{field} harus diisi dengan angka.',
+  },
+  summary: {
+    totalInstallments: 'Total setoran',
+    totalContribution: 'Total modal (setoran + pembelian)',
+  },
   share: {
     confirmReplace: 'Ganti {mine} baris di catatanmu dengan {count} baris dari tautan ini?',
     backMine: 'Kembali ke catatanku',
@@ -583,6 +606,9 @@ export default {
   },
 
   rentbuy: {
+    netAdvantageRent: 'Sewa unggul (kekayaan bersih)',
+    netAdvantageBuy: 'Beli unggul (kekayaan bersih)',
+    buyCostsMore: 'Beli lebih mahal per bulan',
     cashNoDp: 'Langsung (tanpa uang muka)',
     cashPaybackAfter: 'Secara kas, uang muka kembali setelah {years} thn {months} bln, tapi sewa + investasi tetap unggul pada kekayaan bersih.',
     cashPaybackNow: 'Secara kas, beli tanpa uang muka langsung lebih hemat per bulan, tapi sewa + investasi tetap unggul pada kekayaan bersih.',
@@ -693,6 +719,8 @@ export default {
   },
 
   bonds: {
+    capitalLoss: 'Rugi harga',
+    capitalGainUp: 'Untung harga',
     subtitle: 'Obligasi ritel kupon tetap (gaya ORI/SR): kupon bulanan, pajak final 10%, yield to maturity.',
     nominal: 'Nominal (nilai pokok)',
     coupon: 'Kupon (% / tahun)',
@@ -716,6 +744,8 @@ export default {
   },
 
   debt: {
+    verdictSaveMonths: 'Avalanche lunas {months} bulan lebih cepat',
+    verdictSaveAmount: 'Avalanche hemat {amount} bunga',
     subtitle: 'Daftarkan tiap utang sekali. Avalanche menyerang bunga tertinggi; snowball melunasi yang terkecil dulu.',
     debtN: 'Utang {n}',
     debtName: 'Nama',
@@ -737,7 +767,7 @@ export default {
     snowball: 'Snowball · terkecil dulu',
     monthsFree: 'Bebas utang dalam {months} bulan',
     planInterest: 'Total bunga:',
-    firstWin: 'menang pertama M{month}',
+    firstWin: 'menang pertama bulan ke-{month}',
     chartTitle: 'Sisa saldo: avalanche vs snowball',
   },
 
