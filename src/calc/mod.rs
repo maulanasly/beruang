@@ -22,7 +22,7 @@ pub use debt::{
 };
 pub use deposits::{term_deposit_returns, TermDepositEntry};
 pub use error::CalcError;
-pub use ev::{ev_comparison, EvComparison, EvComparisonInput};
+pub use ev::{ev_comparison, EvComparison, EvComparisonInput, EvOutcome};
 pub use flatloan::{
     effective_monthly_rate, flat_loan_comparison, FlatLoanComparison, FlatLoanInput,
     FlatLoanMonthPoint,

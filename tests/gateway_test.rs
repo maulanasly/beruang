@@ -538,6 +538,37 @@ async fn ev_comparison_matches_model() {
     assert_eq!(body["upfront_delta"].as_f64().unwrap(), 50_000_000.0);
     assert_eq!(body["break_even_months"].as_u64().unwrap(), 41);
     assert!(body["monthly_saving"].as_f64().unwrap() > 0.0);
+    assert_eq!(body["outcome"], "ev_pays_back");
+    assert_eq!(body["horizon_months"].as_u64().unwrap(), 180);
+    assert_eq!(body["cumulative"].as_array().unwrap().len(), 16);
+
+    // Cheaper-to-buy EV with higher running + tax cost: petrol catches up.
+    let taxed = serde_json::json!({
+        "price_ice": 250000000.0, "price_ev": 240000000.0,
+        "km_per_month": 0.0, "fuel_price_per_liter": 10000.0,
+        "fuel_km_per_liter": 12.0, "electricity_price_per_kwh": 1444.0,
+        "ev_kwh_per_100km": 15.0,
+        "service_ice_per_month": 0.0, "service_ev_per_month": 500000.0,
+        "tax_ice_per_year": 0.0, "tax_ev_per_year": 0.0,
+        "five_year_fee_ice": 300000.0, "five_year_fee_ev": 300000.0,
+    })
+    .to_string();
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ev/comparison")
+                .header("content-type", "application/json")
+                .body(Body::from(taxed))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response_body_json(response).await;
+    assert_eq!(body["outcome"], "ice_catches_up");
+    assert_eq!(body["break_even_months"].as_u64().unwrap(), 21);
 
     let bad = r#"{"price_ice": 1, "price_ev": 2, "km_per_month": 1,
         "fuel_price_per_liter": 1, "fuel_km_per_liter": 0,

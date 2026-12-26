@@ -55,6 +55,8 @@ const GROUPS = [
                         fuel_price_per_liter: 10000, fuel_km_per_liter: 12,
                         electricity_price_per_kwh: 1444, ev_kwh_per_100km: 15,
                         service_ice_per_month: 500000, service_ev_per_month: 200000,
+                        tax_ice_per_year: 4000000, tax_ev_per_year: 500000,
+                        five_year_fee_ice: 300000, five_year_fee_ev: 300000,
                     },
                 }),
             },
