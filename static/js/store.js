@@ -51,18 +51,41 @@ export function trySaveSettings(s) { return trySave(SETTINGS_KEY, s); }
 export function trySaveLedgers(l) { return trySave(LEDGERS_KEY, l); }
 export function trySaveGoals(g) { return trySave(GOALS_KEY, g); }
 
+// Fired after a full backup restore so mounted views (App settings,
+// Overview ledgers) re-read storage; same-tab writes never fire `storage`.
+export const RESTORED_EVENT = 'beruang:restored';
+
+const oneOf = (options, value) => options.some(o => o.value === value);
+
+/** Keep only known settings with valid values. A bad locale/currency would
+ *  make Intl.NumberFormat throw and crash every page. */
+export function sanitizeSettings(s) {
+    if (!s || typeof s !== 'object') return {};
+    const out = {};
+    if (oneOf(LOCALE_OPTIONS, s.locale)) out.locale = s.locale;
+    if (oneOf(CURRENCY_OPTIONS, s.currency)) out.currency = s.currency;
+    if (oneOf(MARKET_OPTIONS, s.market)) out.market = s.market;
+    if (typeof s.taxRate === 'number' && s.taxRate >= 0 && s.taxRate <= 1) out.taxRate = s.taxRate;
+    if (s.theme === 'dark' || s.theme === 'light') out.theme = s.theme;
+    if (typeof s.themeExplicit === 'boolean') out.themeExplicit = s.themeExplicit;
+    return out;
+}
+
 export function loadSettings() {
-    const s = load(SETTINGS_KEY);
+    const s = sanitizeSettings(load(SETTINGS_KEY));
     const nav = typeof navigator !== 'undefined' && navigator.language?.startsWith('id') ? 'id-ID' : 'en-US';
+    const themeExplicit = s.themeExplicit === true;
     return {
-        locale: s?.locale || nav,
-        currency: s?.currency || 'IDR',
-        market: s?.market || 'IDX',
-        taxRate: typeof s?.taxRate === 'number' && s.taxRate >= 0 && s.taxRate <= 1 ? s.taxRate : 0.20,
+        locale: s.locale || nav,
+        currency: s.currency || 'IDR',
+        market: s.market || 'IDX',
+        taxRate: s.taxRate ?? 0.20,
         // Light is the default; dark persists only after an explicit
         // toggle (themeExplicit). OS dark preference alone never darkens
         // the app, and pre-marker stored themes are treated as unset.
-        theme: s?.themeExplicit && (s?.theme === 'dark' || s?.theme === 'light') ? s.theme : 'light',
+        theme: themeExplicit && s.theme ? s.theme : 'light',
+        // Carried through so saving any other setting keeps the choice.
+        themeExplicit,
     };
 }
 export function saveSettings(s) { save(SETTINGS_KEY, s); }

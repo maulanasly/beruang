@@ -456,9 +456,12 @@ pub fn rent_buy_comparison(input: &RentBuyInput) -> Result<RentBuyComparison, Ca
     // First-month cash figures (unchanged semantics).
     let monthly_buy = pmt + other;
     let monthly_saving = rent - monthly_buy;
+    // With no down payment there is nothing to pay back, but buying only
+    // "wins from day one" when it also costs no more per month; otherwise
+    // the renter is ahead from the first month and never falls behind.
     let break_even_months = if monthly_saving > 0.0 && dp > 0.0 {
         Some((dp / monthly_saving).ceil() as u32)
-    } else if dp <= 0.0 {
+    } else if dp <= 0.0 && monthly_saving >= 0.0 {
         Some(0)
     } else {
         None
@@ -604,6 +607,18 @@ mod tests {
             rent_buy_comparison(&input).unwrap().break_even_months,
             Some(0)
         );
+    }
+
+    /// Regression: no down payment but dearer monthly buying must not be
+    /// reported as "buying is cheaper from day one".
+    #[test]
+    fn zero_down_payment_dearer_monthly_never_pays_back() {
+        let mut input = typical();
+        input.down_payment = 0.0;
+        input.rent_per_month = 1_000_000.0;
+        let out = rent_buy_comparison(&input).unwrap();
+        assert!(out.monthly_saving < 0.0);
+        assert_eq!(out.break_even_months, None);
     }
 
     #[test]

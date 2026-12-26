@@ -1,5 +1,5 @@
 import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
-import { loadLedgers } from '../store.js';
+import { loadLedgers, RESTORED_EVENT } from '../store.js';
 import { navigate } from '../router.js';
 import { calcSnapshot } from '../share.js';
 import { formatCurrency, formatPercent, formatRate } from '../utils.js';
@@ -42,7 +42,12 @@ export function Overview({ settings }) {
         const h = () => setLedgers(loadLedgers());
         window.addEventListener('storage', h);
         window.addEventListener('popstate', h);
-        return () => { window.removeEventListener('storage', h); window.removeEventListener('popstate', h); };
+        window.addEventListener(RESTORED_EVENT, h);
+        return () => {
+            window.removeEventListener('storage', h);
+            window.removeEventListener('popstate', h);
+            window.removeEventListener(RESTORED_EVENT, h);
+        };
     }, []);
 
     const locale = settings.locale;
@@ -146,7 +151,7 @@ export function Overview({ settings }) {
     // annualized over the entry window) — same formulas as Vue useTwr/useMonthlyReturns.
     const monthly = buildMonthlyReturns({
         'mutual-funds': mfEntries,
-        stocks: stEntries.map(e => ({ ...e, dividend_yield: e.dividend_yield > 1 ? e.dividend_yield / 100 : e.dividend_yield })),
+        stocks: stEntries,
         'term-deposits': tdEntries,
     });
     const twr = portfolioTwr(monthly);

@@ -12,11 +12,12 @@ function dividendsFor(asset, entry) {
     return asset === 'stocks' ? Number(entry?.dividends) || 0 : 0;
 }
 function yieldFraction(entry) {
-    // Vue binds dividend_yield as a fraction; static Stocks page stores %-input.
-    // Accept both: values > 1 are treated as percent.
+    // The Stocks ledger stores dividend_yield as a percent ("3.50" = 3.5%),
+    // the same unit normalizeLedgerEntries divides by 100 for the API. A
+    // "> 1 means percent" guess misread sub-1% yields (0.8% became 80%).
     const raw = Number(entry?.dividend_yield);
-    if (!Number.isFinite(raw) || raw === 0) return 0;
-    return raw > 1 ? raw / 100 : raw;
+    if (!Number.isFinite(raw) || raw <= 0) return 0;
+    return raw / 100;
 }
 
 function seriesFor(asset, entries) {

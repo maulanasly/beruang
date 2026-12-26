@@ -44,6 +44,7 @@ export default {
     staleBody: 'Recalculate to refresh these results.',
   },
   form: {
+    sharesHeld: 'Shares held',
     date: 'Date',
     installmentAmount: 'Contribution Amount',
     currentValue: 'Current Value',
@@ -140,6 +141,7 @@ export default {
     requestFailed: 'Request failed. Please review your input and try again.',
   },
   market: {
+    needShares: 'Updated the code and dividend yield on row {row}. Fill in Shares held so Current Value is computed from the latest price.',
     liveIdxPrice: 'Live IDX Price (Kompas 100 Starter)',
     chooseStockCode: 'Choose a stock code first.',
     fetchingQuote: 'Fetching Quote...',
@@ -147,7 +149,7 @@ export default {
     syncAllPrices: 'Sync All Prices',
     syncingPrices: 'Syncing Prices...',
     syncNoSymbols: 'Add a stock code to at least one row before syncing.',
-    syncSummary: 'Updated prices for {updated} stock(s), {failed} failed.',
+    syncSummary: 'Updated prices for {updated} stock(s), {failed} failed, {skipped} need Shares held.',
     syncYields: 'Div yields: {yields}',
     dividendYield: 'Dividend Yield',
     lastFetched: 'Last Fetched',
@@ -166,6 +168,7 @@ export default {
     codesCount: '{count} stock codes',
   },
   glossary: {
+    sharesHeld: 'Number of shares you hold on this date (1 lot = 100 shares). Used to fill Current Value = latest price × shares.',
     evBreakEven: 'Break-even: the first month the total costs (purchase price, energy, service, tax) of the two cars cross.',
     stockCode:
       'A stock\u2019s trading code, e.g. BBCA. The .JK suffix marks it as trading on the Indonesia Stock Exchange (IDX).',
@@ -269,6 +272,7 @@ export default {
     snapshotNone: 'Add dividend yield entries and calculate to see your estimated dividend income.',
   },
   depositMaturity: {
+    alreadyRolled: 'Already rolled over',
     title: 'Maturity & Rollover Tracker',
     noData: 'Calculate returns to see each deposit\u2019s maturity date, accrued interest, and rollover suggestion.',
     maturityDate: 'Maturity Date',
@@ -284,7 +288,7 @@ export default {
     daysLeft: '{days} days left',
     rolloverMatured: 'Matured. Roll over principal + interest or withdraw.',
     rolloverAction: 'Rollover',
-    rolledOver: 'Rolled over into a new row below. Review it, then recalculate.',
+    rolledOver: 'Rolled over into a new row with no new money. Update Current Value from your bank statement, then recalculate.',
     rolloverSoon: 'Maturing soon (\\u2248 {value} available to roll over).',
     projectedFv: 'Projected value',
     endingValue: 'Ending value',
@@ -452,6 +456,10 @@ export default {
     cardOpenBlank: 'Start blank',
   },
   share: {
+    confirmReplace: 'Replace the {mine} rows in your records with the {count} rows from this link?',
+    backMine: 'Back to my records',
+    saveMine: 'Save to my records',
+    viewing: 'You are viewing {count} rows from a shared link. Your own records are unchanged.',
     copyLink: 'Copy Share Link',
     copied: 'Link copied!',
     rowCount: '{count}/120 rows',
@@ -575,6 +583,9 @@ export default {
   },
 
   rentbuy: {
+    cashNoDp: 'Immediate (no down payment)',
+    cashPaybackAfter: 'On cash alone, the down payment is won back after {years}y {months}m, but renting + investing still ends with more net worth.',
+    cashPaybackNow: 'On cash alone, buying with no down payment is cheaper per month, but renting + investing still ends with more net worth.',
     subtitle: 'Compare renting cash against mortgage payments and find the year buying catches up.',
     housePrice: 'House price',
     downPayment: 'Down payment',

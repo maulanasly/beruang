@@ -13,42 +13,62 @@ import { Crumbs } from './Crumbs.js';
 import { RelatedCalcs } from './RelatedCalcs.js';
 import { InfoTip } from './InfoTip.js';
 import { ResultsSection, ResultStatus } from './ResultStatus.js';
+import { useSharedView, SharedBanner } from './SharedView.js';
 
 export function MutualFunds({ settings }) {
     const [entries, setEntries] = useState(()=> loadLedgers()['mutual-funds']);
     const [result, setResult] = useState(()=> loadLedgers().results['mutual-funds']);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const sv = useSharedView();
 
     useEffect(()=> {
         const l=loadLedgers(); setEntries(l['mutual-funds']); setResult(l.results['mutual-funds']);
         const shared = readSharedState();
-        if (shared) onCalc(shared.entries);
+        if (shared) { sv.enter(); onCalc(shared.entries); }
     }, []);
 
+    // Shared view never writes the visitor's own ledger.
+    function persist(next) {
+        if (!sv.isActive()) saveEntries('mutual-funds', next);
+    }
     function updateRow(idx, field, value) {
         const next = entries.map((e,i)=> i===idx ? {...e, [field]: value} : e);
         setEntries(next);
-        saveEntries('mutual-funds', next);
+        persist(next);
     }
     function addRow(){
         const next = [...entries, { date:new Date().toISOString().slice(0,10), installment_amount:1000, current_value:1000 }];
         setEntries(next);
-        saveEntries('mutual-funds', next);
+        persist(next);
     }
     function removeRow(idx){
         const next = entries.filter((_,i)=>i!==idx);
         setEntries(next);
-        saveEntries('mutual-funds', next);
+        persist(next);
     }
     function loadSample(){
         const next = SAMPLE_MF.map(e => ({ ...e }));
         setEntries(next);
-        saveEntries('mutual-funds', next);
+        persist(next);
+    }
+    function saveShared() {
+        const ledgers = loadLedgers();
+        ledgers['mutual-funds'] = entries;
+        ledgers.results['mutual-funds'] = result;
+        saveLedgers(ledgers);
+        sv.leave();
+    }
+    function backToMine() {
+        const l = loadLedgers();
+        setEntries(l['mutual-funds']); setResult(l.results['mutual-funds']); setError('');
+        sv.leave();
     }
     // Persist imports immediately (navigating away must not lose them)
     // and invalidate the calculated snapshot so the dashboard flags edits.
+    // Importing is an explicit act on the visitor's own ledger.
     function importRows(rows) {
+        sv.leave();
         setEntries(rows);
         saveEntries('mutual-funds', rows);
         const ledgers = loadLedgers();
@@ -75,7 +95,7 @@ export function MutualFunds({ settings }) {
             data.calculatedAt = new Date().toISOString();
             data.calcSnapshot = calcSnapshot('mutual-funds', rows);
             setResult(data);
-            const ledgers = loadLedgers(); ledgers['mutual-funds']=rows; ledgers.results['mutual-funds']=data; saveLedgers(ledgers);
+            if (!sv.isActive()) { const ledgers = loadLedgers(); ledgers['mutual-funds']=rows; ledgers.results['mutual-funds']=data; saveLedgers(ledgers); }
             if (rowsOverride) setEntries(rowsOverride);
             requestAnimationFrame(() => {
                 document.querySelector('[data-results]')?.scrollIntoView();
@@ -91,6 +111,7 @@ export function MutualFunds({ settings }) {
         <${Crumbs} locale=${locale} currentKey="nav.mutualFunds" />
         <div class="page-head"><h1>${t(locale, 'nav.mutualFunds')}</h1><p class="muted">${t(locale, 'calc.mfSubtitle')} <${InfoTip} locale=${locale} tipKey="glossary.xirr" /></p></div>
         <${HowTo} locale=${locale} startOpen=${!result} steps=${[t(locale,'howto.mf1'), t(locale,'howto.mf2'), t(locale,'howto.mf3')]} />
+        ${sv.active && html`<${SharedBanner} locale=${locale} count=${entries.length} mineCount=${loadLedgers()['mutual-funds'].length} onSave=${saveShared} onBack=${backToMine} />`}
         <div class="card">
             ${entries.map((e,idx)=> html`<div class="entry-grid" style="--cols:3">
                 <label>${t(locale, 'form.date')} <input type="date" value=${e.date} onInput=${ev=>updateRow(idx,'date',ev.target.value)} /></label>
