@@ -5,11 +5,16 @@ use super::error::CalcError;
 /// Ownership horizon the month-by-month simulation runs over (15 years).
 pub const HORIZON_MONTHS: u32 = 180;
 
-/// Inputs for an ICE-vs-EV total-cost-of-running comparison. All money
+fn default_bobot() -> f64 {
+    1.0
+}
+
+/// Inputs for an ICE-vs-EV total-cost-of-ownership comparison. All money
 /// figures share one currency; all distances share one unit (e.g. IDR, km).
 ///
-/// Tax fields default to 0 so older payloads (share links made before tax
-/// support) still parse.
+/// Every field added after the first release defaults so older payloads
+/// (share links) still parse and reproduce their original result: with no
+/// PKB rate, the estimated tax is 0, exactly as before tax support.
 #[derive(Debug, Clone, Deserialize)]
 pub struct EvComparisonInput {
     pub price_ice: f64,
@@ -21,17 +26,39 @@ pub struct EvComparisonInput {
     pub ev_kwh_per_100km: f64,
     pub service_ice_per_month: f64,
     pub service_ev_per_month: f64,
-    /// Annual vehicle tax (PKB), paid at purchase and every 12 months.
+    /// Manual annual tax (PKB). `Some` overrides the estimate below.
     #[serde(default)]
-    pub tax_ice_per_year: f64,
+    pub tax_ice_per_year: Option<f64>,
     #[serde(default)]
-    pub tax_ev_per_year: f64,
+    pub tax_ev_per_year: Option<f64>,
     /// Extra fee every 5th anniversary (STNK renewal + new plate), on top of
     /// that year's annual tax.
     #[serde(default)]
     pub five_year_fee_ice: f64,
     #[serde(default)]
     pub five_year_fee_ev: f64,
+    /// NJKB (government taxable value). `None`/0 falls back to the price.
+    #[serde(default)]
+    pub njkb_ice: Option<f64>,
+    #[serde(default)]
+    pub njkb_ev: Option<f64>,
+    /// Body-type weight (Permendagri 11/2026: sedan 1.025, minibus 1.050).
+    #[serde(default = "default_bobot")]
+    pub bobot_ice: f64,
+    #[serde(default = "default_bobot")]
+    pub bobot_ev: f64,
+    /// Provincial PKB rate in percent (e.g. 2 for 2%).
+    #[serde(default)]
+    pub pkb_rate_pct: f64,
+    /// Regency surcharge on the PKB due, in percent (66, or 0 for DKI).
+    #[serde(default)]
+    pub opsen_pct: f64,
+    /// Provincial EV incentive: percent discount on the EV's PKB (100 = exempt).
+    #[serde(default)]
+    pub ev_pkb_discount_pct: f64,
+    /// Battery capacity in kWh (0 = unknown; range figures are omitted).
+    #[serde(default)]
+    pub battery_kwh: f64,
 }
 
 /// Which way the cumulative-cost race goes inside the horizon.
@@ -56,6 +83,37 @@ pub struct EvYearPoint {
     pub cum_ev: f64,
 }
 
+/// One car's cost split over the horizon. Categories sum to `total`, which
+/// equals that car's `total_*` in the comparison.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CostBreakdown {
+    pub purchase: f64,
+    pub energy: f64,
+    pub service: f64,
+    pub yearly_tax: f64,
+    pub five_year_fee: f64,
+    pub total: f64,
+    pub energy_per_month: f64,
+    pub service_per_month: f64,
+}
+
+/// How the annual PKB figure was reached, so the UI can show the working.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TaxEstimate {
+    /// Annual tax actually used in the simulation.
+    pub per_year: f64,
+    /// `false` when a manual override was supplied.
+    pub estimated: bool,
+    /// NJKB used (falls back to the purchase price).
+    pub njkb: f64,
+    pub bobot: f64,
+    pub rate_pct: f64,
+    /// PKB before opsen and EV discount.
+    pub pokok: f64,
+    pub opsen: f64,
+    pub discount: f64,
+}
+
 /// JSON shape served by `POST /api/v1/ev/comparison`
 /// (UI route `/kalkulator/mobil-listrik`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -71,6 +129,12 @@ pub struct EvComparison {
     pub monthly_ev_avg: f64,
     /// Annual tax gap, petrol minus EV.
     pub yearly_tax_delta: f64,
+    pub tax_ice: TaxEstimate,
+    pub tax_ev: TaxEstimate,
+    /// Range on a full battery (km); `None` when battery size is unknown.
+    pub range_km: Option<f64>,
+    /// Cost of charging a full battery at the given tariff.
+    pub full_charge_cost: Option<f64>,
     pub outcome: EvOutcome,
     /// First month the cumulative totals cross (0 for `EvCheaperAlways`,
     /// `None` for `NeverWithinHorizon`).
@@ -78,6 +142,8 @@ pub struct EvComparison {
     pub horizon_months: u32,
     pub total_ice: f64,
     pub total_ev: f64,
+    pub breakdown_ice: CostBreakdown,
+    pub breakdown_ev: CostBreakdown,
     pub cumulative: Vec<EvYearPoint>,
 }
 
@@ -100,22 +166,61 @@ fn require_positive(value: f64, field: &str) -> Result<f64, CalcError> {
     Ok(v)
 }
 
-/// Lump-sum taxes due at `month`: annual tax at the start of every
-/// ownership year inside the horizon (months 0, 12, ... 168), plus the
-/// 5-yearly fee on each 5th anniversary (months 60, 120).
-fn lumps_at(month: u32, tax: f64, five_year_fee: f64) -> f64 {
-    let mut due = 0.0;
-    if month < HORIZON_MONTHS && month.is_multiple_of(12) {
-        due += tax;
+fn require_range(value: f64, field: &str, lo: f64, hi: f64) -> Result<f64, CalcError> {
+    if !value.is_finite() || value < lo || value > hi {
+        return Err(CalcError::validation(format!(
+            "{field} must be between {lo} and {hi}."
+        )));
     }
-    if month > 0 && month < HORIZON_MONTHS && month.is_multiple_of(60) {
-        due += five_year_fee;
+    Ok(value)
+}
+
+fn optional_amount(value: Option<f64>, field: &str) -> Result<Option<f64>, CalcError> {
+    value.map(|v| require_amount(v, field)).transpose()
+}
+
+/// PKB = NJKB × bobot × rate, plus opsen on the PKB due, minus any
+/// provincial EV discount. A manual override wins over the estimate.
+fn tax_estimate(
+    price: f64,
+    njkb: Option<f64>,
+    bobot: f64,
+    rate_pct: f64,
+    opsen_pct: f64,
+    discount_pct: f64,
+    manual: Option<f64>,
+) -> TaxEstimate {
+    let njkb = njkb.filter(|v| *v > 0.0).unwrap_or(price);
+    let pokok = njkb * bobot * rate_pct / 100.0;
+    let opsen = pokok * opsen_pct / 100.0;
+    let discount = (pokok + opsen) * discount_pct / 100.0;
+    let estimate = pokok + opsen - discount;
+    TaxEstimate {
+        per_year: manual.unwrap_or(estimate),
+        estimated: manual.is_none(),
+        njkb,
+        bobot,
+        rate_pct,
+        pokok,
+        opsen,
+        discount,
     }
-    due
+}
+
+fn is_tax_month(month: u32) -> bool {
+    month < HORIZON_MONTHS && month.is_multiple_of(12)
+}
+
+fn is_fee_month(month: u32) -> bool {
+    month > 0 && month < HORIZON_MONTHS && month.is_multiple_of(60)
 }
 
 /// Simulate cumulative ownership cost month by month over 15 years and
 /// report when (and which way) the petrol and EV totals cross.
+///
+/// Annual tax is due at the start of every ownership year inside the
+/// horizon (months 0, 12, ... 168); the 5-yearly fee on each 5th
+/// anniversary (months 60, 120).
 pub fn ev_comparison(input: &EvComparisonInput) -> Result<EvComparison, CalcError> {
     let price_ice = require_amount(input.price_ice, "price_ice")?;
     let price_ev = require_amount(input.price_ev, "price_ev")?;
@@ -126,18 +231,46 @@ pub fn ev_comparison(input: &EvComparisonInput) -> Result<EvComparison, CalcErro
     let ev_use = require_positive(input.ev_kwh_per_100km, "ev_kwh_per_100km")?;
     let service_ice = require_amount(input.service_ice_per_month, "service_ice_per_month")?;
     let service_ev = require_amount(input.service_ev_per_month, "service_ev_per_month")?;
-    let tax_ice = require_amount(input.tax_ice_per_year, "tax_ice_per_year")?;
-    let tax_ev = require_amount(input.tax_ev_per_year, "tax_ev_per_year")?;
+    let manual_ice = optional_amount(input.tax_ice_per_year, "tax_ice_per_year")?;
+    let manual_ev = optional_amount(input.tax_ev_per_year, "tax_ev_per_year")?;
     let fee_ice = require_amount(input.five_year_fee_ice, "five_year_fee_ice")?;
     let fee_ev = require_amount(input.five_year_fee_ev, "five_year_fee_ev")?;
+    let njkb_ice = optional_amount(input.njkb_ice, "njkb_ice")?;
+    let njkb_ev = optional_amount(input.njkb_ev, "njkb_ev")?;
+    let bobot_ice = require_range(input.bobot_ice, "bobot_ice", 1.0, 1.5)?;
+    let bobot_ev = require_range(input.bobot_ev, "bobot_ev", 1.0, 1.5)?;
+    let rate = require_range(input.pkb_rate_pct, "pkb_rate_pct", 0.0, 10.0)?;
+    let opsen = require_range(input.opsen_pct, "opsen_pct", 0.0, 100.0)?;
+    let discount = require_range(input.ev_pkb_discount_pct, "ev_pkb_discount_pct", 0.0, 100.0)?;
+    let battery = require_amount(input.battery_kwh, "battery_kwh")?;
 
-    let monthly_ice = km / fuel_eff * fuel_price + service_ice;
-    let monthly_ev = km / 100.0 * ev_use * elec_price + service_ev;
+    let tax_ice = tax_estimate(price_ice, njkb_ice, bobot_ice, rate, opsen, 0.0, manual_ice);
+    let tax_ev = tax_estimate(
+        price_ev, njkb_ev, bobot_ev, rate, opsen, discount, manual_ev,
+    );
+    let tax_ice_y = tax_ice.per_year;
+    let tax_ev_y = tax_ev.per_year;
+
+    let energy_ice = km / fuel_eff * fuel_price;
+    let energy_ev = km / 100.0 * ev_use * elec_price;
+    let monthly_ice = energy_ice + service_ice;
+    let monthly_ev = energy_ev + service_ev;
     let upfront_delta = price_ev - price_ice;
     let monthly_saving = monthly_ice - monthly_ev;
 
-    let mut cum_ice = price_ice + lumps_at(0, tax_ice, fee_ice);
-    let mut cum_ev = price_ev + lumps_at(0, tax_ev, fee_ev);
+    let lumps = |month: u32, tax: f64, fee: f64| -> (f64, f64) {
+        (
+            if is_tax_month(month) { tax } else { 0.0 },
+            if is_fee_month(month) { fee } else { 0.0 },
+        )
+    };
+
+    let (t0_ice, f0_ice) = lumps(0, tax_ice_y, fee_ice);
+    let (t0_ev, f0_ev) = lumps(0, tax_ev_y, fee_ev);
+    let (mut tax_paid_ice, mut fee_paid_ice) = (t0_ice, f0_ice);
+    let (mut tax_paid_ev, mut fee_paid_ev) = (t0_ev, f0_ev);
+    let mut cum_ice = price_ice + t0_ice + f0_ice;
+    let mut cum_ev = price_ev + t0_ev + f0_ev;
     let ev_starts_ahead = cum_ice - cum_ev >= 0.0;
     let mut crossing: Option<u32> = None;
     let mut cumulative = vec![EvYearPoint {
@@ -147,8 +280,14 @@ pub fn ev_comparison(input: &EvComparisonInput) -> Result<EvComparison, CalcErro
     }];
 
     for month in 1..=HORIZON_MONTHS {
-        cum_ice += monthly_ice + lumps_at(month, tax_ice, fee_ice);
-        cum_ev += monthly_ev + lumps_at(month, tax_ev, fee_ev);
+        let (ti, fi) = lumps(month, tax_ice_y, fee_ice);
+        let (te, fe) = lumps(month, tax_ev_y, fee_ev);
+        tax_paid_ice += ti;
+        fee_paid_ice += fi;
+        tax_paid_ev += te;
+        fee_paid_ev += fe;
+        cum_ice += monthly_ice + ti + fi;
+        cum_ev += monthly_ev + te + fe;
         if crossing.is_none() {
             let diff = cum_ice - cum_ev;
             if (ev_starts_ahead && diff < 0.0) || (!ev_starts_ahead && diff >= 0.0) {
@@ -171,19 +310,52 @@ pub fn ev_comparison(input: &EvComparisonInput) -> Result<EvComparison, CalcErro
         (false, None) => (EvOutcome::NeverWithinHorizon, None),
     };
 
+    let months = f64::from(HORIZON_MONTHS);
+    let breakdown = |purchase: f64, energy: f64, service: f64, tax: f64, fee: f64| {
+        let (e, s) = (energy * months, service * months);
+        CostBreakdown {
+            purchase,
+            energy: e,
+            service: s,
+            yearly_tax: tax,
+            five_year_fee: fee,
+            total: purchase + e + s + tax + fee,
+            energy_per_month: energy,
+            service_per_month: service,
+        }
+    };
+
+    let (range_km, full_charge_cost) = if battery > 0.0 {
+        (Some(battery / ev_use * 100.0), Some(battery * elec_price))
+    } else {
+        (None, None)
+    };
+
     Ok(EvComparison {
         upfront_delta,
         monthly_ice,
         monthly_ev,
         monthly_saving,
-        monthly_ice_avg: monthly_ice + tax_ice / 12.0 + fee_ice / 60.0,
-        monthly_ev_avg: monthly_ev + tax_ev / 12.0 + fee_ev / 60.0,
-        yearly_tax_delta: tax_ice - tax_ev,
+        monthly_ice_avg: monthly_ice + tax_ice_y / 12.0 + fee_ice / 60.0,
+        monthly_ev_avg: monthly_ev + tax_ev_y / 12.0 + fee_ev / 60.0,
+        yearly_tax_delta: tax_ice_y - tax_ev_y,
+        tax_ice,
+        tax_ev,
+        range_km,
+        full_charge_cost,
         outcome,
         break_even_months,
         horizon_months: HORIZON_MONTHS,
         total_ice: cum_ice,
         total_ev: cum_ev,
+        breakdown_ice: breakdown(
+            price_ice,
+            energy_ice,
+            service_ice,
+            tax_paid_ice,
+            fee_paid_ice,
+        ),
+        breakdown_ev: breakdown(price_ev, energy_ev, service_ev, tax_paid_ev, fee_paid_ev),
         cumulative,
     })
 }
@@ -203,11 +375,28 @@ mod tests {
             ev_kwh_per_100km: 15.0,
             service_ice_per_month: 500_000.0,
             service_ev_per_month: 200_000.0,
-            tax_ice_per_year: 0.0,
-            tax_ev_per_year: 0.0,
+            tax_ice_per_year: None,
+            tax_ev_per_year: None,
             five_year_fee_ice: 0.0,
             five_year_fee_ev: 0.0,
+            njkb_ice: None,
+            njkb_ev: None,
+            bobot_ice: 1.0,
+            bobot_ev: 1.0,
+            pkb_rate_pct: 0.0,
+            opsen_pct: 0.0,
+            ev_pkb_discount_pct: 0.0,
+            battery_kwh: 0.0,
         }
+    }
+
+    /// Strip running costs so only price and tax drive the result.
+    fn tax_only() -> EvComparisonInput {
+        let mut input = typical();
+        input.km_per_month = 0.0;
+        input.service_ice_per_month = 0.0;
+        input.service_ev_per_month = 0.0;
+        input
     }
 
     #[test]
@@ -226,6 +415,7 @@ mod tests {
         );
         assert_eq!(out.cumulative.len(), 16);
         assert_eq!(out.horizon_months, HORIZON_MONTHS);
+        assert_eq!(out.range_km, None);
     }
 
     #[test]
@@ -251,10 +441,8 @@ mod tests {
     /// by the petrol car; it must not be reported as cheaper from the start.
     #[test]
     fn cheaper_ev_with_higher_running_cost_is_caught() {
-        let mut input = typical();
+        let mut input = tax_only();
         input.price_ev = 240_000_000.0; // 10M cheaper
-        input.km_per_month = 0.0;
-        input.service_ice_per_month = 0.0;
         input.service_ev_per_month = 500_000.0; // 500k/month dearer
         let out = ev_comparison(&input).unwrap();
         assert_eq!(out.outcome, EvOutcome::IceCatchesUp);
@@ -273,29 +461,24 @@ mod tests {
     }
 
     #[test]
-    fn yearly_tax_alone_can_pay_back() {
-        let mut input = typical();
-        input.km_per_month = 0.0;
-        input.service_ice_per_month = 0.0;
-        input.service_ev_per_month = 0.0;
+    fn manual_yearly_tax_alone_can_pay_back() {
+        let mut input = tax_only();
         input.price_ev = 260_000_000.0; // 10M premium
-        input.tax_ice_per_year = 4_000_000.0;
-        input.tax_ev_per_year = 500_000.0; // 3.5M/yr gap
+        input.tax_ice_per_year = Some(4_000_000.0);
+        input.tax_ev_per_year = Some(500_000.0); // 3.5M/yr gap
         let out = ev_comparison(&input).unwrap();
         // Month 0: -10M + 3.5M = -6.5M; m12: -3M; m24: +0.5M.
         assert_eq!(out.outcome, EvOutcome::EvPaysBack);
         assert_eq!(out.break_even_months, Some(24));
         assert!((out.yearly_tax_delta - 3_500_000.0).abs() < 1e-9);
+        assert!(!out.tax_ice.estimated);
     }
 
     #[test]
     fn five_year_fee_lands_on_anniversaries() {
-        let mut input = typical();
-        input.km_per_month = 0.0;
-        input.service_ice_per_month = 0.0;
-        input.service_ev_per_month = 0.0;
+        let mut input = tax_only();
         input.price_ev = input.price_ice;
-        input.tax_ice_per_year = 1_000_000.0;
+        input.tax_ice_per_year = Some(1_000_000.0);
         input.five_year_fee_ice = 300_000.0;
         let out = ev_comparison(&input).unwrap();
         let base = input.price_ice;
@@ -311,33 +494,121 @@ mod tests {
         assert_eq!(out.outcome, EvOutcome::EvCheaperAlways);
     }
 
+    /// DKI: NJKB × bobot × 2%, no opsen.
     #[test]
-    fn old_payload_without_tax_parses() {
+    fn estimates_dki_pkb_without_opsen() {
+        let mut input = tax_only();
+        input.njkb_ice = Some(200_000_000.0);
+        input.bobot_ice = 1.05;
+        input.pkb_rate_pct = 2.0;
+        let out = ev_comparison(&input).unwrap();
+        assert!(out.tax_ice.estimated);
+        assert!((out.tax_ice.pokok - 4_200_000.0).abs() < 1e-6);
+        assert_eq!(out.tax_ice.opsen, 0.0);
+        assert!((out.tax_ice.per_year - 4_200_000.0).abs() < 1e-6);
+    }
+
+    /// Jawa Barat: 1.12% plus 66% opsen; NJKB falls back to the price.
+    #[test]
+    fn estimates_jabar_pkb_with_opsen_and_price_fallback() {
+        let mut input = tax_only();
+        input.njkb_ice = Some(0.0);
+        input.pkb_rate_pct = 1.12;
+        input.opsen_pct = 66.0;
+        let out = ev_comparison(&input).unwrap();
+        let pokok = 250_000_000.0 * 0.0112;
+        assert_eq!(out.tax_ice.njkb, 250_000_000.0);
+        assert!((out.tax_ice.per_year - pokok * 1.66).abs() < 1e-6);
+    }
+
+    #[test]
+    fn ev_discount_and_manual_override() {
+        let mut input = tax_only();
+        input.pkb_rate_pct = 2.0;
+        input.ev_pkb_discount_pct = 100.0;
+        let out = ev_comparison(&input).unwrap();
+        assert!(out.tax_ev.per_year.abs() < 1e-9);
+        assert!(out.tax_ev.pokok > 0.0);
+        input.ev_pkb_discount_pct = 50.0;
+        let out = ev_comparison(&input).unwrap();
+        assert!((out.tax_ev.per_year - 300_000_000.0 * 0.02 * 0.5).abs() < 1e-6);
+        input.tax_ev_per_year = Some(123.0);
+        let out = ev_comparison(&input).unwrap();
+        assert_eq!(out.tax_ev.per_year, 123.0);
+        assert!(!out.tax_ev.estimated);
+    }
+
+    #[test]
+    fn breakdown_sums_to_totals() {
+        let mut input = typical();
+        input.pkb_rate_pct = 2.0;
+        input.five_year_fee_ice = 300_000.0;
+        input.five_year_fee_ev = 300_000.0;
+        let out = ev_comparison(&input).unwrap();
+        for (b, total) in [
+            (&out.breakdown_ice, out.total_ice),
+            (&out.breakdown_ev, out.total_ev),
+        ] {
+            let sum = b.purchase + b.energy + b.service + b.yearly_tax + b.five_year_fee;
+            assert!((sum - b.total).abs() < 1e-3);
+            assert!((b.total - total).abs() < 1e-3);
+            assert!((b.five_year_fee - 600_000.0).abs() < 1e-9);
+        }
+        assert!((out.breakdown_ice.yearly_tax - 15.0 * 5_000_000.0).abs() < 1e-3);
+        assert!((out.breakdown_ice.energy_per_month - 1_250_000.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn battery_gives_range_and_charge_cost() {
+        let mut input = typical();
+        input.battery_kwh = 60.0;
+        let out = ev_comparison(&input).unwrap();
+        assert!((out.range_km.unwrap() - 400.0).abs() < 1e-9);
+        assert!((out.full_charge_cost.unwrap() - 86_640.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn old_payloads_parse_and_keep_results() {
+        // Pre-tax link: no tax fields at all -> tax 0.
         let json = r#"{"price_ice": 1, "price_ev": 2, "km_per_month": 1,
             "fuel_price_per_liter": 1, "fuel_km_per_liter": 1,
             "electricity_price_per_kwh": 1, "ev_kwh_per_100km": 1,
             "service_ice_per_month": 0, "service_ev_per_month": 0}"#;
         let input: EvComparisonInput = serde_json::from_str(json).unwrap();
-        assert_eq!(input.tax_ice_per_year, 0.0);
-        assert_eq!(input.five_year_fee_ev, 0.0);
+        let out = ev_comparison(&input).unwrap();
+        assert_eq!(out.tax_ice.per_year, 0.0);
+        assert_eq!(input.bobot_ev, 1.0);
+        // v0.8.0 link: manual yearly tax numbers -> used as overrides.
+        let json = r#"{"price_ice": 1, "price_ev": 2, "km_per_month": 1,
+            "fuel_price_per_liter": 1, "fuel_km_per_liter": 1,
+            "electricity_price_per_kwh": 1, "ev_kwh_per_100km": 1,
+            "service_ice_per_month": 0, "service_ev_per_month": 0,
+            "tax_ice_per_year": 4000000, "tax_ev_per_year": 500000,
+            "five_year_fee_ice": 300000, "five_year_fee_ev": 300000}"#;
+        let input: EvComparisonInput = serde_json::from_str(json).unwrap();
+        let out = ev_comparison(&input).unwrap();
+        assert_eq!(out.tax_ice.per_year, 4_000_000.0);
+        assert_eq!(out.tax_ev.per_year, 500_000.0);
     }
 
     #[test]
     fn rejects_bad_input() {
-        let mut input = typical();
-        input.fuel_km_per_liter = 0.0;
-        assert!(ev_comparison(&input).is_err());
-        input = typical();
-        input.price_ev = -1.0;
-        assert!(ev_comparison(&input).is_err());
-        input = typical();
-        input.ev_kwh_per_100km = 0.0;
-        assert!(ev_comparison(&input).is_err());
-        input = typical();
-        input.fuel_price_per_liter = 0.0;
-        assert!(ev_comparison(&input).is_err());
-        input = typical();
-        input.tax_ev_per_year = f64::NAN;
-        assert!(ev_comparison(&input).is_err());
+        let cases: Vec<fn(&mut EvComparisonInput)> = vec![
+            |i| i.fuel_km_per_liter = 0.0,
+            |i| i.price_ev = -1.0,
+            |i| i.ev_kwh_per_100km = 0.0,
+            |i| i.fuel_price_per_liter = 0.0,
+            |i| i.tax_ev_per_year = Some(f64::NAN),
+            |i| i.pkb_rate_pct = 11.0,
+            |i| i.ev_pkb_discount_pct = 101.0,
+            |i| i.bobot_ice = 0.5,
+            |i| i.njkb_ev = Some(-5.0),
+            |i| i.battery_kwh = -1.0,
+        ];
+        for mutate in cases {
+            let mut input = typical();
+            mutate(&mut input);
+            assert!(ev_comparison(&input).is_err());
+        }
     }
 }

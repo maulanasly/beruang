@@ -243,3 +243,10 @@ details.card[open]>summary{margin-bottom:10px}
 @media(max-width:860px){.entry-grid{grid-template-columns:1fr 1fr}.entry-remove{grid-column:1/-1;justify-self:start}.site-footer nav{margin-left:0}.home-top{grid-template-columns:1fr;grid-template-areas:"copy" "visual"}.home-top{padding:24px 20px;gap:20px}.home-top__copy h1{font-size:var(--fs-xl)}}
 @media(max-width:560px){.entry-grid{grid-template-columns:1fr}.ledger-header__brand{flex:1 1 auto;min-width:0;order:1}.ledger-header__brand small{display:none}.menu-toggle{order:2;margin-left:auto}.header-tools{order:3;flex-basis:100%;margin-left:0;flex-wrap:wrap}.header-tools .theme-toggle,.header-tools .settings-toggle{padding:6px 4px;font-size:var(--fs-sm)}.settings-drop__panel{right:auto;left:0}.home-top__copy h1{font-size:var(--fs-xl)}.concept-row{grid-template-columns:1fr;gap:3px}.calc-index__row{flex-wrap:wrap}.calc-index__actions{justify-content:flex-start;width:100%}}
 @media print{.topnav,.header-tools,.menu-toggle,.site-footer,.masthead__cta,.home-top__visual,.skip-link{display:none!important}.card{break-inside:avoid;border-color:#ccc;box-shadow:none;background:#fff!important}body{background:#fff;color:#1c1917}.muted,.smallcaps{color:#6b655a!important}a{color:#2b5e8f!important}th{background:#faf8f3!important}.ledger-header{position:static}.home-top{background:#fff!important;color:#1c1917}.home-top__copy .muted,.home-top__copy .smallcaps{color:#6b655a!important}}
+/* EV page: one panel per car so each car's inputs read as one ledger column. */
+.ev-panels{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.ev-panel{border:1px solid var(--hairline);border-radius:var(--radius);padding:10px 12px 12px;margin:0;min-width:0}
+.ev-panel>legend{padding:0 6px;font-size:var(--fs-xs);letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--ink)}
+.ev-panel .entry-grid{grid-template-columns:1fr 1fr}
+@media(max-width:860px){.ev-panels{grid-template-columns:1fr}}
+@media(max-width:560px){.ev-panel .entry-grid{grid-template-columns:1fr}}

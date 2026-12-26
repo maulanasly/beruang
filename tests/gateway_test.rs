@@ -541,6 +541,9 @@ async fn ev_comparison_matches_model() {
     assert_eq!(body["outcome"], "ev_pays_back");
     assert_eq!(body["horizon_months"].as_u64().unwrap(), 180);
     assert_eq!(body["cumulative"].as_array().unwrap().len(), 16);
+    assert_eq!(body["breakdown_ice"]["total"], body["total_ice"]);
+    assert_eq!(body["tax_ice"]["estimated"], true);
+    assert!(body["range_km"].is_null());
 
     // Cheaper-to-buy EV with higher running + tax cost: petrol catches up.
     let taxed = serde_json::json!({
