@@ -1,6 +1,6 @@
 import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { loadLedgers, RESTORED_EVENT } from '../store.js';
-import { navigate } from '../router.js';
+import { followLink, localize } from '../router.js';
 import { calcSnapshot } from '../share.js';
 import { formatCurrency, formatPercent, formatRate } from '../utils.js';
 import { t } from '../i18n.js';
@@ -165,7 +165,7 @@ export function Overview({ settings }) {
         return growth;
     });
 
-    const go = (e, to) => { e.preventDefault(); navigate(to); };
+    const go = (e, to) => followLink(e, localize(to, settings.locale));
     function loadDemo() {
         try { localStorage.removeItem('beruang.ledgers'); } catch {}
         window.location.reload();

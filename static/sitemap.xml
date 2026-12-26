@@ -74,4 +74,67 @@
     <loc>{{BASE_URL}}/portofolio</loc>
     <changefreq>weekly</changefreq><priority>0.7</priority>
   </url>
+  <url>
+    <loc>{{BASE_URL}}/calculators/mutual-funds</loc>
+    <changefreq>weekly</changefreq><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="{{BASE_URL}}/kalkulator/reksa-dana"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{BASE_URL}}/calculators/mutual-funds"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{BASE_URL}}/kalkulator/reksa-dana"/>
+  </url>
+  <url>
+    <loc>{{BASE_URL}}/calculators/stocks</loc>
+    <changefreq>weekly</changefreq><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="{{BASE_URL}}/kalkulator/saham"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{BASE_URL}}/calculators/stocks"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{BASE_URL}}/kalkulator/saham"/>
+  </url>
+  <url>
+    <loc>{{BASE_URL}}/calculators/term-deposits</loc>
+    <changefreq>weekly</changefreq><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="{{BASE_URL}}/kalkulator/deposito"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{BASE_URL}}/calculators/term-deposits"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{BASE_URL}}/kalkulator/deposito"/>
+  </url>
+  <url>
+    <loc>{{BASE_URL}}/calculators/ev</loc>
+    <changefreq>weekly</changefreq><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="{{BASE_URL}}/kalkulator/mobil-listrik"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{BASE_URL}}/calculators/ev"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{BASE_URL}}/kalkulator/mobil-listrik"/>
+  </url>
+  <url>
+    <loc>{{BASE_URL}}/calculators/rent-vs-buy</loc>
+    <changefreq>weekly</changefreq><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="{{BASE_URL}}/kalkulator/sewa-vs-beli"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{BASE_URL}}/calculators/rent-vs-buy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{BASE_URL}}/kalkulator/sewa-vs-beli"/>
+  </url>
+  <url>
+    <loc>{{BASE_URL}}/calculators/flat-rate-loan</loc>
+    <changefreq>weekly</changefreq><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="{{BASE_URL}}/kalkulator/bunga-flat"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{BASE_URL}}/calculators/flat-rate-loan"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{BASE_URL}}/kalkulator/bunga-flat"/>
+  </url>
+  <url>
+    <loc>{{BASE_URL}}/calculators/debt-payoff</loc>
+    <changefreq>weekly</changefreq><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="{{BASE_URL}}/kalkulator/lunas-utang"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{BASE_URL}}/calculators/debt-payoff"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{BASE_URL}}/kalkulator/lunas-utang"/>
+  </url>
+  <url>
+    <loc>{{BASE_URL}}/calculators/retirement</loc>
+    <changefreq>weekly</changefreq><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="{{BASE_URL}}/kalkulator/dana-pensiun"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{BASE_URL}}/calculators/retirement"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{BASE_URL}}/kalkulator/dana-pensiun"/>
+  </url>
+  <url>
+    <loc>{{BASE_URL}}/calculators/government-bonds</loc>
+    <changefreq>weekly</changefreq><priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="id" href="{{BASE_URL}}/kalkulator/obligasi"/>
+    <xhtml:link rel="alternate" hreflang="en" href="{{BASE_URL}}/calculators/government-bonds"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{BASE_URL}}/kalkulator/obligasi"/>
+  </url>
 </urlset>

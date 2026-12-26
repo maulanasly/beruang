@@ -368,7 +368,7 @@ async fn seo_meta_per_route() {
     assert_eq!(response.status(), StatusCode::OK);
     let body = response_body_text(response).await;
     assert!(
-        body.contains("<title>Kalkulator Saham dan Dividen — Beruang</title>"),
+        body.contains("<title>Kalkulator Saham dan Dividen · Beruang</title>"),
         "title"
     );
     assert!(
@@ -407,7 +407,7 @@ async fn seo_meta_per_route() {
     }
 }
 
-/// English aliases share the Indonesian canonical; unknown paths fall back generic.
+/// English aliases are their own canonical; unknown paths are a noindex 404.
 #[tokio::test]
 async fn seo_alias_and_fallback() {
     let app = beruang_gateway::routes::create_router();
@@ -424,10 +424,11 @@ async fn seo_alias_and_fallback() {
     assert_eq!(response.status(), StatusCode::OK);
     let body = response_body_text(response).await;
     assert!(
-        body.contains("<link rel=\"canonical\" href=\"http://localhost:8000/kalkulator/saham\">")
+        body.contains("<link rel=\"canonical\" href=\"http://localhost:8000/calculators/stocks\">")
     );
 
     let response = app
+        .clone()
         .oneshot(
             Request::builder()
                 .uri("/some-unknown-page")
@@ -436,10 +437,42 @@ async fn seo_alias_and_fallback() {
         )
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    assert!(response_body_text(response)
+    // A real 404 (no soft 404), still rendered by the app shell.
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    let body = response_body_text(response).await;
+    assert!(body.contains("<title>Halaman tidak ditemukan · Beruang</title>"));
+    assert!(body.contains("<meta name=\"robots\" content=\"noindex\">"));
+    assert!(
+        body.contains("<script type=\"module\""),
+        "shell still boots"
+    );
+
+    // Known pages never carry noindex.
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/kalkulator/saham")
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await
-        .contains("<title>Beruang — Kalkulator Keuangan</title>"));
+        .unwrap();
+    assert!(!response_body_text(response).await.contains("noindex"));
+
+    // Missing assets are a plain 404, never the HTML shell.
+    for uri in ["/js/missing.js", "/favicon.ico"] {
+        let response = app
+            .clone()
+            .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{uri}");
+        assert!(
+            !response_body_text(response).await.contains("<html"),
+            "{uri}"
+        );
+    }
 }
 
 /// Crawl infrastructure is served, never the SPA shell.
@@ -484,6 +517,11 @@ async fn robots_and_sitemap_served() {
         body.contains("http://localhost:8000/portofolio"),
         "sitemap lists portfolio"
     );
+    // English pages are self-canonical, so they are listed too.
+    assert!(
+        body.contains("<loc>http://localhost:8000/calculators/stocks</loc>"),
+        "sitemap lists English alias"
+    );
 }
 
 /// Portfolio dashboard: canonical ID path, /overview alias shares it.
@@ -499,7 +537,7 @@ async fn portfolio_canonical_and_alias() {
         assert_eq!(response.status(), StatusCode::OK, "{uri}");
         let body = response_body_text(response).await;
         assert!(
-            body.contains("<title>Portofolio Saya — Beruang</title>"),
+            body.contains("<title>Portofolio Saya · Beruang</title>"),
             "{uri}"
         );
         assert!(
@@ -608,7 +646,7 @@ async fn ev_page_meta() {
         assert_eq!(response.status(), StatusCode::OK, "{uri}");
         let body = response_body_text(response).await;
         assert!(
-            body.contains("<title>Kalkulator Mobil Listrik vs Bensin — Beruang</title>"),
+            body.contains("<title>Kalkulator Mobil Listrik vs Bensin · Beruang</title>"),
             "{uri}"
         );
         assert!(
@@ -620,7 +658,7 @@ async fn ev_page_meta() {
     }
 }
 
-/// English aliases serve English copy under the Indonesian canonical.
+/// English aliases serve English copy under their own canonical.
 #[tokio::test]
 async fn english_alias_serves_english_meta() {
     let app = beruang_gateway::routes::create_router();
@@ -635,13 +673,13 @@ async fn english_alias_serves_english_meta() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = response_body_text(response).await;
-    assert!(body.contains("<title>Stock and Dividend Calculator — Beruang</title>"));
+    assert!(body.contains("<title>Stock and Dividend Calculator · Beruang</title>"));
     assert!(
-        body.contains("<link rel=\"canonical\" href=\"http://localhost:8000/kalkulator/saham\">")
+        body.contains("<link rel=\"canonical\" href=\"http://localhost:8000/calculators/stocks\">")
     );
 }
 
-/// English EV alias serves English copy under the same canonical.
+/// English EV alias serves English copy under its own canonical.
 #[tokio::test]
 async fn ev_english_alias_meta() {
     let app = beruang_gateway::routes::create_router();
@@ -656,10 +694,8 @@ async fn ev_english_alias_meta() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = response_body_text(response).await;
-    assert!(body.contains("<title>EV vs Petrol Cost Calculator — Beruang</title>"));
-    assert!(body.contains(
-        "<link rel=\"canonical\" href=\"http://localhost:8000/kalkulator/mobil-listrik\">"
-    ));
+    assert!(body.contains("<title>EV vs Petrol Cost Calculator · Beruang</title>"));
+    assert!(body.contains("<link rel=\"canonical\" href=\"http://localhost:8000/calculators/ev\">"));
 }
 
 /// Rent-vs-buy comparison: typical ID inputs cost less cash renting;
@@ -899,7 +935,7 @@ async fn rent_buy_page_meta() {
         assert_eq!(response.status(), StatusCode::OK, "{uri}");
         let body = response_body_text(response).await;
         assert!(
-            body.contains("<title>Kalkulator Sewa vs Beli Rumah — Beruang</title>"),
+            body.contains("<title>Kalkulator Sewa vs Beli Rumah · Beruang</title>"),
             "{uri}"
         );
         assert!(
@@ -911,7 +947,7 @@ async fn rent_buy_page_meta() {
     }
 }
 
-/// English rent-vs-buy alias serves English copy under the same canonical.
+/// English rent-vs-buy alias serves English copy under its own canonical.
 #[tokio::test]
 async fn rent_buy_english_alias_meta() {
     let app = beruang_gateway::routes::create_router();
@@ -926,9 +962,9 @@ async fn rent_buy_english_alias_meta() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = response_body_text(response).await;
-    assert!(body.contains("<title>Rent vs Buy House Calculator — Beruang</title>"));
+    assert!(body.contains("<title>Rent vs Buy House Calculator · Beruang</title>"));
     assert!(body.contains(
-        "<link rel=\"canonical\" href=\"http://localhost:8000/kalkulator/sewa-vs-beli\">"
+        "<link rel=\"canonical\" href=\"http://localhost:8000/calculators/rent-vs-buy\">"
     ));
 }
 
@@ -1004,7 +1040,7 @@ async fn flat_loan_page_meta() {
         assert_eq!(response.status(), StatusCode::OK, "{uri}");
         let body = response_body_text(response).await;
         assert!(
-            body.contains("<title>Kalkulator Bunga Flat vs Efektif — Beruang</title>"),
+            body.contains("<title>Kalkulator Bunga Flat vs Efektif · Beruang</title>"),
             "{uri}"
         );
         assert!(
@@ -1016,7 +1052,7 @@ async fn flat_loan_page_meta() {
     }
 }
 
-/// English flat-loan alias serves English copy under the same canonical.
+/// English flat-loan alias serves English copy under its own canonical.
 #[tokio::test]
 async fn flat_loan_english_alias_meta() {
     let app = beruang_gateway::routes::create_router();
@@ -1031,9 +1067,10 @@ async fn flat_loan_english_alias_meta() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = response_body_text(response).await;
-    assert!(body.contains("<title>Flat-Rate vs Effective Loan Calculator — Beruang</title>"));
-    assert!(body
-        .contains("<link rel=\"canonical\" href=\"http://localhost:8000/kalkulator/bunga-flat\">"));
+    assert!(body.contains("<title>Flat-Rate vs Effective Loan Calculator · Beruang</title>"));
+    assert!(body.contains(
+        "<link rel=\"canonical\" href=\"http://localhost:8000/calculators/flat-rate-loan\">"
+    ));
 }
 
 /// Bonds: ORI-style retail series at par pays 51.750/mo net; bad input
@@ -1119,7 +1156,7 @@ async fn bonds_page_meta() {
     }
 }
 
-/// English bonds alias serves English copy under the same canonical.
+/// English bonds alias serves English copy under its own canonical.
 #[tokio::test]
 async fn bonds_english_alias_meta() {
     let app = beruang_gateway::routes::create_router();
@@ -1135,8 +1172,9 @@ async fn bonds_english_alias_meta() {
     assert_eq!(response.status(), StatusCode::OK);
     let body = response_body_text(response).await;
     assert!(body.contains("<title>Retail Government Bond Calculator · Beruang</title>"));
-    assert!(body
-        .contains("<link rel=\"canonical\" href=\"http://localhost:8000/kalkulator/obligasi\">"));
+    assert!(body.contains(
+        "<link rel=\"canonical\" href=\"http://localhost:8000/calculators/government-bonds\">"
+    ));
 }
 
 /// Debt payoff: avalanche beats snowball on the sample debts; bad input
@@ -1210,7 +1248,7 @@ async fn debt_payoff_page_meta() {
         let body = response_body_text(response).await;
         assert!(
             body.contains(
-                "<title>Perencana Pelunasan Utang: Avalanche vs Snowball — Beruang</title>"
+                "<title>Perencana Pelunasan Utang: Avalanche vs Snowball · Beruang</title>"
             ),
             "{uri}"
         );
@@ -1223,7 +1261,7 @@ async fn debt_payoff_page_meta() {
     }
 }
 
-/// English debt-payoff alias serves English copy under the same canonical.
+/// English debt-payoff alias serves English copy under its own canonical.
 #[tokio::test]
 async fn debt_payoff_english_alias_meta() {
     let app = beruang_gateway::routes::create_router();
@@ -1238,9 +1276,9 @@ async fn debt_payoff_english_alias_meta() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = response_body_text(response).await;
-    assert!(body.contains("<title>Debt Payoff Planner: Avalanche vs Snowball — Beruang</title>"));
+    assert!(body.contains("<title>Debt Payoff Planner: Avalanche vs Snowball · Beruang</title>"));
     assert!(body.contains(
-        "<link rel=\"canonical\" href=\"http://localhost:8000/kalkulator/lunas-utang\">"
+        "<link rel=\"canonical\" href=\"http://localhost:8000/calculators/debt-payoff\">"
     ));
 }
 
@@ -1312,7 +1350,7 @@ async fn retirement_page_meta() {
         assert_eq!(response.status(), StatusCode::OK, "{uri}");
         let body = response_body_text(response).await;
         assert!(
-            body.contains("<title>Kalkulator Target Dana Pensiun — Beruang</title>"),
+            body.contains("<title>Kalkulator Target Dana Pensiun · Beruang</title>"),
             "{uri}"
         );
         assert!(
@@ -1324,7 +1362,7 @@ async fn retirement_page_meta() {
     }
 }
 
-/// English retirement alias serves English copy under the same canonical.
+/// English retirement alias serves English copy under its own canonical.
 #[tokio::test]
 async fn retirement_english_alias_meta() {
     let app = beruang_gateway::routes::create_router();
@@ -1339,9 +1377,9 @@ async fn retirement_english_alias_meta() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = response_body_text(response).await;
-    assert!(body.contains("<title>Retirement Target Calculator — Beruang</title>"));
+    assert!(body.contains("<title>Retirement Target Calculator · Beruang</title>"));
     assert!(body.contains(
-        "<link rel=\"canonical\" href=\"http://localhost:8000/kalkulator/dana-pensiun\">"
+        "<link rel=\"canonical\" href=\"http://localhost:8000/calculators/retirement\">"
     ));
 }
 
@@ -1402,7 +1440,7 @@ async fn trailing_slash_serves_route_meta() {
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = response_body_text(response).await;
-    assert!(body.contains("<title>Kalkulator Saham dan Dividen — Beruang</title>"));
+    assert!(body.contains("<title>Kalkulator Saham dan Dividen · Beruang</title>"));
     assert!(
         body.contains("<link rel=\"canonical\" href=\"http://localhost:8000/kalkulator/saham\">")
     );
@@ -1489,7 +1527,7 @@ async fn robots_and_sitemap_consolidate_crawl() {
     }
 }
 
-/// Every calculator serves its own share image; root and unknown pages
+/// Every calculator serves its own share image; root and the 404 page
 /// keep the generic fallback.
 #[tokio::test]
 async fn per_route_og_images() {
@@ -1513,7 +1551,12 @@ async fn per_route_og_images() {
             .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
             .await
             .unwrap();
-        assert_eq!(response.status(), StatusCode::OK, "{uri}");
+        let expected = if uri == "/some-unknown-page" {
+            StatusCode::NOT_FOUND
+        } else {
+            StatusCode::OK
+        };
+        assert_eq!(response.status(), expected, "{uri}");
         let body = response_body_text(response).await;
         assert!(
             body.contains(&format!(

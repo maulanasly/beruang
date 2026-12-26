@@ -1,12 +1,14 @@
 import { html } from '../vendor/preact-htm-signals.js';
 import { t } from '../i18n.js';
-import { navigate } from '../router.js';
+import { localize, followLink } from '../router.js';
+import { CALC_LINKS } from '../nav.js';
 
 // Compact modern footer: one flex band (brand · inline nav) plus a
-// single-line data note. Canonical order matches the header.
+// single-line data note. Same destinations and order as the header
+// (home, calculators, portfolio), from the shared CALC_LINKS list.
 export function Footer({ settings }) {
     const locale = settings.locale;
-    const go = (e, path) => { e.preventDefault(); navigate(path); };
+    const go = (e, path) => followLink(e, path);
     // Flat, labelled link groups: every destination visible and styled the
     // same (the old "More" popover hid six of nine calculators).
     return html`<footer class="site-footer">
@@ -23,15 +25,10 @@ export function Footer({ settings }) {
                 </div>
                 <div class="site-footer__group site-footer__group--calcs">
                     <h2 class="site-footer__label">${t(locale, 'nav.calculators')}</h2>
-                    <a href="/kalkulator/reksa-dana" onClick=${e => go(e, '/kalkulator/reksa-dana')}>${t(locale, 'nav.mutualFunds')}</a>
-                    <a href="/kalkulator/saham" onClick=${e => go(e, '/kalkulator/saham')}>${t(locale, 'nav.stocks')}</a>
-                    <a href="/kalkulator/deposito" onClick=${e => go(e, '/kalkulator/deposito')}>${t(locale, 'nav.termDeposits')}</a>
-                    <a href="/kalkulator/obligasi" onClick=${e => go(e, '/kalkulator/obligasi')}>${t(locale, 'nav.bonds')}</a>
-                    <a href="/kalkulator/bunga-flat" onClick=${e => go(e, '/kalkulator/bunga-flat')}>${t(locale, 'nav.flatLoan')}</a>
-                    <a href="/kalkulator/lunas-utang" onClick=${e => go(e, '/kalkulator/lunas-utang')}>${t(locale, 'nav.debtPayoff')}</a>
-                    <a href="/kalkulator/mobil-listrik" onClick=${e => go(e, '/kalkulator/mobil-listrik')}>${t(locale, 'nav.ev')}</a>
-                    <a href="/kalkulator/sewa-vs-beli" onClick=${e => go(e, '/kalkulator/sewa-vs-beli')}>${t(locale, 'nav.rentBuy')}</a>
-                    <a href="/kalkulator/dana-pensiun" onClick=${e => go(e, '/kalkulator/dana-pensiun')}>${t(locale, 'nav.retire')}</a>
+                    ${CALC_LINKS.map(l => {
+                        const to = localize(l.to, locale);
+                        return html`<a href=${to} onClick=${e => go(e, to)}>${t(locale, l.labelKey)}</a>`;
+                    })}
                 </div>
             </nav>
         </div>

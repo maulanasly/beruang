@@ -1,3 +1,5 @@
+import { urlLocale } from './router.js';
+
 const SETTINGS_KEY = 'beruang.settings';
 const LEDGERS_KEY = 'beruang.ledgers';
 const GOALS_KEY = 'beruang.goals';
@@ -74,9 +76,13 @@ export function sanitizeSettings(s) {
 export function loadSettings() {
     const s = sanitizeSettings(load(SETTINGS_KEY));
     const nav = typeof navigator !== 'undefined' && navigator.language?.startsWith('id') ? 'id-ID' : 'en-US';
+    // First visit: a calculator URL's language beats the browser language,
+    // so an English search result opens in English (and vice versa). A
+    // saved choice always wins after that.
+    const fromUrl = typeof window !== 'undefined' ? urlLocale(window.location.pathname) : null;
     const themeExplicit = s.themeExplicit === true;
     return {
-        locale: s.locale || nav,
+        locale: s.locale || fromUrl || nav,
         currency: s.currency || 'IDR',
         market: s.market || 'IDX',
         taxRate: s.taxRate ?? 0.20,
@@ -144,14 +150,14 @@ export function loadGoals() {
 export function saveGoals(goals) { save(GOALS_KEY, goals); }
 
 export const MARKET_OPTIONS = [
-    { value: 'IDX', label: 'Indonesia (IDX)', short: 'IDX', suffix: '.JK' },
-    { value: 'US', label: 'United States (NYSE/NASDAQ)', short: 'US', suffix: '' },
+    { value: 'IDX', label: 'Indonesia (IDX)', labelKey: 'settings.marketIdx', short: 'IDX', suffix: '.JK' },
+    { value: 'US', label: 'United States (NYSE/NASDAQ)', labelKey: 'settings.marketUs', short: 'US', suffix: '' },
 ];
 export const LOCALE_OPTIONS = [
     { label: 'English (US)', short: 'EN', value: 'en-US' },
     { label: 'Bahasa Indonesia', short: 'ID', value: 'id-ID' },
 ];
 export const CURRENCY_OPTIONS = [
-    { label: 'US Dollar (USD)', short: 'USD', value: 'USD' },
-    { label: 'Indonesian Rupiah (IDR)', short: 'IDR', value: 'IDR' },
+    { label: 'US Dollar (USD)', labelKey: 'settings.currencyUsd', short: 'USD', value: 'USD' },
+    { label: 'Indonesian Rupiah (IDR)', labelKey: 'settings.currencyIdr', short: 'IDR', value: 'IDR' },
 ];

@@ -80,11 +80,12 @@ struct PageMeta {
     og_image: &'static str,
 }
 
-fn page_meta(path: &str) -> PageMeta {
-    match path {
+/// `None` for paths the app has no page for (served as a real 404).
+fn page_meta(path: &str) -> Option<PageMeta> {
+    Some(match path {
         "" => PageMeta {
-            title_id: "Beruang — Kalkulator Return Investasi, Kredit & Pensiun",
-            title_en: "Beruang — Free Investment Return & Finance Calculators",
+            title_id: "Beruang: Kalkulator Return Investasi, Kredit & Pensiun",
+            title_en: "Beruang: Free Investment Return & Finance Calculators",
             desc_id: "Hitung hasil reksa dana, saham, dan deposito. Bandingkan biaya kredit, rencanakan pelunasan utang, dan cek target pensiun. Gratis, tanpa akun; catatan tersimpan di browser.",
             desc_en: "Track returns from mutual funds, stocks, and deposits. Compare loan costs, plan debt payoff, and check your retirement target. Free, no account; records stay in your browser.",
             canonical: "/",
@@ -93,8 +94,8 @@ fn page_meta(path: &str) -> PageMeta {
             noscript: "Beruang adalah kalkulator keuangan gratis: return reksa dana, saham, dan deposito, plus kredit, sewa-vs-beli, dan pensiun. Aktifkan JavaScript untuk memakai kalkulator interaktif.",
         },
         "portofolio" | "overview" => PageMeta {
-            title_id: "Portofolio Saya — Beruang",
-            title_en: "My Portfolio — Beruang",
+            title_id: "Portofolio Saya · Beruang",
+            title_en: "My Portfolio · Beruang",
             desc_id: "Ringkasan portofolio: total setor, nilai kini, laba-rugi, XIRR tertimbang, dan TWR.",
             desc_en: "Portfolio at a glance: contributions, current value, profit and loss, weighted XIRR, and TWR.",
             canonical: "/portofolio",
@@ -103,8 +104,8 @@ fn page_meta(path: &str) -> PageMeta {
             noscript: "Dasbor portofolio Beruang: total setoran, nilai saat ini, laba-rugi, XIRR, dan TWR. Aktifkan JavaScript untuk memuat datamu.",
         },
         "mutual-funds" | "kalkulator/reksa-dana" | "calculators/mutual-funds" => PageMeta {
-            title_id: "Kalkulator XIRR Reksa Dana — Beruang",
-            title_en: "Mutual Fund XIRR Calculator — Beruang",
+            title_id: "Kalkulator XIRR Reksa Dana · Beruang",
+            title_en: "Mutual Fund XIRR Calculator · Beruang",
             desc_id: "Hitung XIRR dan return bulanan (MoM) reksa dana dari setoran rutin. Tempel data CSV atau isi manual.",
             desc_en: "Compute mutual-fund XIRR and month-over-month returns from installment entries. Paste CSV or type manually.",
             canonical: "/kalkulator/reksa-dana",
@@ -113,8 +114,8 @@ fn page_meta(path: &str) -> PageMeta {
             noscript: "Kalkulator XIRR reksa dana: masukkan tanggal, setoran, dan nilai saat ini tiap bulan untuk melihat return bulanan dan XIRR. Aktifkan JavaScript untuk menghitung.",
         },
         "stocks" | "kalkulator/saham" | "calculators/stocks" => PageMeta {
-            title_id: "Kalkulator Saham dan Dividen — Beruang",
-            title_en: "Stock and Dividend Calculator — Beruang",
+            title_id: "Kalkulator Saham dan Dividen · Beruang",
+            title_en: "Stock and Dividend Calculator · Beruang",
             desc_id: "Hitung return saham, ROI, XIRR, dan estimasi dividen dengan harga live IDX dan riwayat harga.",
             desc_en: "Compute stock returns, ROI, XIRR, and estimated dividends with live IDX quotes and price history.",
             canonical: "/kalkulator/saham",
@@ -123,8 +124,8 @@ fn page_meta(path: &str) -> PageMeta {
             noscript: "Kalkulator saham dan dividen: catat pembelian saham dan dividen, sinkronkan harga live IDX, lalu hitung ROI dan XIRR. Aktifkan JavaScript untuk menghitung.",
         },
         "term-deposits" | "kalkulator/deposito" | "calculators/term-deposits" => PageMeta {
-            title_id: "Kalkulator Deposito Berjangka — Beruang",
-            title_en: "Term Deposit Calculator — Beruang",
+            title_id: "Kalkulator Deposito Berjangka · Beruang",
+            title_en: "Term Deposit Calculator · Beruang",
             desc_id: "Simulasikan bunga deposito (APY), tanggal jatuh tempo, dan saran rollover.",
             desc_en: "Simulate term-deposit interest (APY), maturity dates, and rollover suggestions.",
             canonical: "/kalkulator/deposito",
@@ -133,8 +134,8 @@ fn page_meta(path: &str) -> PageMeta {
             noscript: "Kalkulator deposito berjangka: masukkan APY dan setoran untuk melihat bunga berjalan, tanggal jatuh tempo, dan saran rollover. Aktifkan JavaScript untuk menghitung.",
         },
         "ev" | "kalkulator/mobil-listrik" | "calculators/ev" => PageMeta {
-            title_id: "Kalkulator Mobil Listrik vs Bensin — Beruang",
-            title_en: "EV vs Petrol Cost Calculator — Beruang",
+            title_id: "Kalkulator Mobil Listrik vs Bensin · Beruang",
+            title_en: "EV vs Petrol Cost Calculator · Beruang",
             desc_id: "Bandingkan total biaya mobil listrik vs bensin per pos biaya, termasuk estimasi PKB per provinsi, dan temukan bulan impas.",
             desc_en: "Compare the total cost of an electric car vs a petrol car item by item, including estimated PKB by province, and find the break-even month.",
             canonical: "/kalkulator/mobil-listrik",
@@ -142,8 +143,9 @@ fn page_meta(path: &str) -> PageMeta {
             og_image: "og-mobil-listrik.png",
             noscript: "Kalkulator mobil listrik vs bensin: isi data tiap mobil (harga, energi, servis, baterai) dan provinsi untuk melihat rincian biaya, estimasi PKB, dan titik impas. Aktifkan JavaScript untuk menghitung.",
         },
-        "rent-vs-buy" | "kalkulator/sewa-vs-beli" | "calculators/rent-vs-buy" => PageMeta {            title_id: "Kalkulator Sewa vs Beli Rumah — Beruang",
-            title_en: "Rent vs Buy House Calculator — Beruang",
+        "rent-vs-buy" | "kalkulator/sewa-vs-beli" | "calculators/rent-vs-buy" => PageMeta {
+            title_id: "Kalkulator Sewa vs Beli Rumah · Beruang",
+            title_en: "Rent vs Buy House Calculator · Beruang",
             desc_id: "Bandingkan kas sewa dengan cicilan KPR dan lihat grafik salip kumulatif beserta tahun impasnya.",
             desc_en: "Compare renting cash against mortgage payments with a cumulative crossover chart and break-even year.",
             canonical: "/kalkulator/sewa-vs-beli",
@@ -152,18 +154,18 @@ fn page_meta(path: &str) -> PageMeta {
             noscript: "Kalkulator sewa vs beli rumah: isi harga, DP, bunga KPR, tenor, dan sewa bulanan untuk melihat putusan, total bulanan, dan grafik kumulatif. Aktifkan JavaScript untuk menghitung.",
         },
         "flat-loan" | "kalkulator/bunga-flat" | "calculators/flat-rate-loan" => PageMeta {
-            title_id: "Kalkulator Bunga Flat vs Efektif — Beruang",
-            title_en: "Flat-Rate vs Effective Loan Calculator — Beruang",
-            desc_id: "Flat 5% ≈ 9,4% efektif. Ungkap tarif asli di balik penawaran bunga flat dealer beserta cicilan dan totalnya.",
-            desc_en: "A 5% flat quote is ~9.4% effective. Reveal the true rate behind dealer flat quotes with installments and totals.",
+            title_id: "Kalkulator Bunga Flat vs Efektif · Beruang",
+            title_en: "Flat-Rate vs Effective Loan Calculator · Beruang",
+            desc_id: "Bunga flat 5% bisa setara sekitar 9% efektif. Ungkap tarif asli di balik penawaran bunga flat dealer beserta cicilan dan totalnya.",
+            desc_en: "A 5% flat quote can mean about 9% effective. Reveal the true rate behind dealer flat quotes with installments and totals.",
             canonical: "/kalkulator/bunga-flat",
             hreflang_en: Some("/calculators/flat-rate-loan"),
             og_image: "og-bunga-flat.png",
             noscript: "Kalkulator bunga flat: isi harga OTR, uang muka, flat yang ditawarkan, dan tenor bulan untuk melihat tarif efektif, cicilan, dan grafik saldo. Aktifkan JavaScript untuk menghitung.",
         },
         "debt-payoff" | "kalkulator/lunas-utang" | "calculators/debt-payoff" => PageMeta {
-            title_id: "Perencana Pelunasan Utang: Avalanche vs Snowball — Beruang",
-            title_en: "Debt Payoff Planner: Avalanche vs Snowball — Beruang",
+            title_id: "Perencana Pelunasan Utang: Avalanche vs Snowball · Beruang",
+            title_en: "Debt Payoff Planner: Avalanche vs Snowball · Beruang",
             desc_id: "Bandingkan strategi avalanche vs snowball untuk melunasi paylater, kredit motor, dan KPR beserta extra payment.",
             desc_en: "Compare avalanche vs snowball strategies to pay off paylater, vehicle loans, and mortgages with extra payments.",
             canonical: "/kalkulator/lunas-utang",
@@ -172,8 +174,8 @@ fn page_meta(path: &str) -> PageMeta {
             noscript: "Perencana pelunasan utang: daftarkan tiap utang, bunga, dan cicilan minimum untuk melihat strategi tercepat dan termurah. Aktifkan JavaScript untuk menghitung.",
         },
         "retirement" | "kalkulator/dana-pensiun" | "calculators/retirement" => PageMeta {
-            title_id: "Kalkulator Target Dana Pensiun — Beruang",
-            title_en: "Retirement Target Calculator — Beruang",
+            title_id: "Kalkulator Target Dana Pensiun · Beruang",
+            title_en: "Retirement Target Calculator · Beruang",
             desc_id: "Ubah kebutuhan bulanan menjadi target dana pensiun dan setoran investasi bulanan.",
             desc_en: "Turn a monthly retirement need into a target fund and monthly invest plan.",
             canonical: "/kalkulator/dana-pensiun",
@@ -191,16 +193,23 @@ fn page_meta(path: &str) -> PageMeta {
             og_image: "og-obligasi.png",
             noscript: "Kalkulator obligasi ritel: isi nominal, kupon, tenor, harga beli, dan pajak untuk melihat kupon bersih dan YTM. Aktifkan JavaScript untuk menghitung.",
         },
-        _ => PageMeta {
-            title_id: "Beruang — Kalkulator Keuangan",
-            title_en: "Beruang — Finance Calculators",
-            desc_id: "Kalkulator keuangan gratis: investasi, kredit, sewa-vs-beli, dan pensiun. Gratis, tanpa daftar.",
-            desc_en: "Free finance calculators: investing, credit, rent-vs-buy, and retirement. No signup.",
-            canonical: "/",
-            hreflang_en: None,
-            og_image: "og-image.png",
-            noscript: "Beruang adalah kalkulator keuangan gratis. Aktifkan JavaScript untuk memakai kalkulator interaktif.",
-        },
+        _ => return None,
+    })
+}
+
+/// Unknown paths: the app shell still renders a helpful not-found page, but
+/// the response is a 404 with `noindex` so crawlers never index it as a
+/// duplicate of the homepage (soft 404).
+fn not_found_meta() -> PageMeta {
+    PageMeta {
+        title_id: "Halaman tidak ditemukan · Beruang",
+        title_en: "Page not found · Beruang",
+        desc_id: "Halaman ini tidak ada. Buka beranda Beruang untuk daftar lengkap kalkulator keuangan.",
+        desc_en: "This page does not exist. Open the Beruang home page for the full list of finance calculators.",
+        canonical: "/",
+        hreflang_en: None,
+        og_image: "og-image.png",
+        noscript: "Halaman ini tidak ada. Buka beranda Beruang untuk daftar lengkap kalkulator. Aktifkan JavaScript untuk memakai kalkulator interaktif.",
     }
 }
 
@@ -217,7 +226,7 @@ fn hreflang_links(base: &str, meta: &PageMeta) -> String {
     out
 }
 
-fn json_ld_for(title: &str, description: &str, meta: &PageMeta, canonical: &str) -> String {
+fn json_ld_for(title: &str, description: &str, canonical: &str, is_home: bool) -> String {
     let app = serde_json::json!({
         "@context": "https://schema.org",
         "@type": "WebApplication",
@@ -229,7 +238,7 @@ fn json_ld_for(title: &str, description: &str, meta: &PageMeta, canonical: &str)
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "IDR" },
         "inLanguage": ["id-ID", "en-US"],
     });
-    if meta.canonical == "/" {
+    if is_home {
         let faq = serde_json::json!({
             "@context": "https://schema.org",
             "@type": "FAQPage",
@@ -257,7 +266,7 @@ fn json_ld_for(title: &str, description: &str, meta: &PageMeta, canonical: &str)
                 {
                     "@type": "Question",
                     "name": "Mulai dari kalkulator mana?",
-                    "acceptedAnswer": { "@type": "Answer", "text": "Coba salah satu contoh di atas, atau pilih kalkulator lain dari daftar lengkap di bawah." }
+                    "acceptedAnswer": { "@type": "Answer", "text": "Buka contoh siap pakai dari daftar kalkulator di atas, atau mulai dari formulir kosong." }
                 }
             ]
         });
@@ -451,7 +460,9 @@ fn serve_index(route: &str, headers: &HeaderMap) -> Response {
         Some(data) => {
             let dev = dev_mode();
             let base = public_base_url();
-            let meta = page_meta(route);
+            let found = page_meta(route);
+            let missing = found.is_none();
+            let meta = found.unwrap_or_else(not_found_meta);
             // English aliases serve English copy; Indonesian paths serve
             // Indonesian. URL-keyed, so caches and scrapers stay consistent.
             let english = route.starts_with("calculators/");
@@ -466,12 +477,27 @@ fn serve_index(route: &str, headers: &HeaderMap) -> Response {
             } else {
                 ("id", "id_ID", "en_US")
             };
-            let canonical = format!("{base}{}", meta.canonical);
+            // Each language version is its own canonical; hreflang links the
+            // pair. Pointing the English page at the Indonesian one would tell
+            // search engines to drop it, and hreflang to a non-canonical URL
+            // is ignored.
+            let canonical_path = if english {
+                meta.hreflang_en.unwrap_or(meta.canonical)
+            } else {
+                meta.canonical
+            };
+            let canonical = format!("{base}{canonical_path}");
+            let robots = if missing {
+                "<meta name=\"robots\" content=\"noindex\">"
+            } else {
+                ""
+            };
             let html = String::from_utf8_lossy(&data)
                 .replace(VERSION_PLACEHOLDER, app_version())
                 .replace("{{TITLE}}", title)
                 .replace("{{DESCRIPTION}}", description)
                 .replace("{{CANONICAL}}", &canonical)
+                .replace("{{ROBOTS}}", robots)
                 .replace("{{LANG}}", lang)
                 .replace("{{OG_LOCALE}}", og_locale)
                 .replace("{{OG_LOCALE_ALT}}", og_locale_alt)
@@ -479,11 +505,15 @@ fn serve_index(route: &str, headers: &HeaderMap) -> Response {
                 .replace("{{HREFLANG}}", &hreflang_links(&base, &meta))
                 .replace(
                     "{{JSON_LD}}",
-                    &json_ld_for(title, description, &meta, &canonical),
+                    &json_ld_for(title, description, &canonical, route.is_empty()),
                 )
                 .replace("{{NOSCRIPT}}", meta.noscript);
             let html = if dev { inject_dev_script(&html) } else { html };
-            serve_bytes(INDEX, html.into_bytes(), headers, dev)
+            let mut response = serve_bytes(INDEX, html.into_bytes(), headers, dev);
+            if missing && response.status() == StatusCode::OK {
+                *response.status_mut() = StatusCode::NOT_FOUND;
+            }
+            response
         }
         None => StatusCode::NOT_FOUND.into_response(),
     }
@@ -521,12 +551,18 @@ pub async fn handler(uri: OriginalUri, headers: HeaderMap) -> Result<Response, S
     }
     match load_bytes(path) {
         Some(data) => Ok(serve_bytes(path, data, &headers, dev_mode())),
-        // SPA fallback serves the route-aware shell, never an API route.
+        // A missing file (`/js/old.js`, `/favicon.ico`) is a plain 404:
+        // an HTML shell under a script or image URL only hides the miss.
+        None if route.rsplit('/').next().is_some_and(|s| s.contains('.')) => {
+            Err(StatusCode::NOT_FOUND)
+        }
+        // SPA fallback serves the route-aware shell (404 for unknown pages),
+        // never an API route.
         None => Ok(serve_index(route, &headers)),
     }
 }
 
-/// Legacy short URLs (bookmarks, old shares) and the portfolio alias —
+/// Legacy short URLs (bookmarks, old shares) and the portfolio alias;
 /// every other path is served by the SPA shell or a real asset.
 fn canonical_redirect(path: &str) -> Option<&'static str> {
     Some(match path {
@@ -548,8 +584,8 @@ fn canonical_redirect(path: &str) -> Option<&'static str> {
 mod tests {
     use super::{
         app_version, cache_control, content_type_for, effective_cache_control, etag_for,
-        inject_dev_script, is_immutable, json_ld_for, load_bytes, page_meta, public_base_url,
-        DEV_RELOAD_TAG,
+        inject_dev_script, is_immutable, json_ld_for, load_bytes, not_found_meta, page_meta,
+        public_base_url, DEV_RELOAD_TAG,
     };
 
     #[test]
@@ -589,8 +625,8 @@ mod tests {
     fn home_faq_json_ld_matches_visible_locale() {
         // Structured data must never drift from what the homepage shows.
         let locale = include_str!("../../static/js/locales/id-ID.js");
-        let meta = page_meta("");
-        let out = json_ld_for(meta.title_id, meta.desc_id, &meta, "http://localhost:8000");
+        let meta = page_meta("").unwrap();
+        let out = json_ld_for(meta.title_id, meta.desc_id, "http://localhost:8000", true);
         let parsed: serde_json::Value = serde_json::from_str(&out).unwrap();
         let faq = parsed
             .as_array()
@@ -623,12 +659,12 @@ mod tests {
 
     #[test]
     fn breadcrumb_json_ld_names_home_and_tool() {
-        let meta = page_meta("kalkulator/saham");
+        let meta = page_meta("kalkulator/saham").unwrap();
         let out = json_ld_for(
             meta.title_id,
             meta.desc_id,
-            &meta,
             "http://localhost:8000/kalkulator/saham",
+            false,
         );
         let v: serde_json::Value = serde_json::from_str(&out).unwrap();
         let crumbs = &v[1];
@@ -639,25 +675,77 @@ mod tests {
             "http://localhost:8000/kalkulator/saham"
         );
         // Root keeps app + FAQ only.
-        let root = page_meta("");
-        let out = json_ld_for(root.title_id, root.desc_id, &root, "http://localhost:8000");
+        let root = page_meta("").unwrap();
+        let out = json_ld_for(root.title_id, root.desc_id, "http://localhost:8000", true);
         let v: serde_json::Value = serde_json::from_str(&out).unwrap();
         assert_eq!(v[1]["@type"], "FAQPage");
     }
 
     #[test]
     fn route_meta_is_indonesian_first() {
-        let mf = page_meta("kalkulator/saham");
+        let mf = page_meta("kalkulator/saham").unwrap();
         assert_eq!(mf.canonical, "/kalkulator/saham");
         assert_eq!(mf.hreflang_en, Some("/calculators/stocks"));
         assert!(mf.title_id.contains("Saham"));
-        assert_eq!(page_meta("stocks").canonical, "/kalkulator/saham");
+        assert_eq!(page_meta("stocks").unwrap().canonical, "/kalkulator/saham");
         assert_eq!(
-            page_meta("calculators/stocks").canonical,
+            page_meta("calculators/stocks").unwrap().canonical,
             "/kalkulator/saham"
         );
-        assert_eq!(page_meta("nope-unknown").canonical, "/");
+        assert!(page_meta("nope-unknown").is_none());
         assert!(!public_base_url().ends_with('/'));
+    }
+
+    /// Every route path the client router knows, Indonesian and English.
+    const ROUTE_PATHS: [&str; 20] = [
+        "",
+        "portofolio",
+        "kalkulator/reksa-dana",
+        "calculators/mutual-funds",
+        "kalkulator/saham",
+        "calculators/stocks",
+        "kalkulator/deposito",
+        "calculators/term-deposits",
+        "kalkulator/mobil-listrik",
+        "calculators/ev",
+        "kalkulator/sewa-vs-beli",
+        "calculators/rent-vs-buy",
+        "kalkulator/bunga-flat",
+        "calculators/flat-rate-loan",
+        "kalkulator/lunas-utang",
+        "calculators/debt-payoff",
+        "kalkulator/dana-pensiun",
+        "calculators/retirement",
+        "kalkulator/obligasi",
+        "calculators/government-bonds",
+    ];
+
+    #[test]
+    fn titles_match_client_and_skip_em_dash() {
+        // The client sets document.title on in-app navigation; it must say
+        // the same thing the server sent, in both locales.
+        let id = include_str!("../../static/js/locales/id-ID.js");
+        let en = include_str!("../../static/js/locales/en-US.js");
+        let mut metas: Vec<_> = ROUTE_PATHS
+            .iter()
+            .map(|p| page_meta(p).unwrap_or_else(|| panic!("no meta for {p}")))
+            .collect();
+        metas.push(not_found_meta());
+        for m in metas {
+            assert!(
+                id.contains(m.title_id),
+                "id-ID missing title {}",
+                m.title_id
+            );
+            assert!(
+                en.contains(m.title_en),
+                "en-US missing title {}",
+                m.title_en
+            );
+            for text in [m.title_id, m.title_en, m.desc_id, m.desc_en, m.noscript] {
+                assert!(!text.contains('\u{2014}'), "em dash in {text}");
+            }
+        }
     }
 
     #[test]

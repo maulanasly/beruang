@@ -1,5 +1,6 @@
 import { html, useState, useEffect, useRef } from '../vendor/preact-htm-signals.js';
-import { getCurrentRoute, navigate } from '../router.js';
+import { getCurrentRoute, localize, followLink } from '../router.js';
+import { CALC_LINKS } from '../nav.js';
 import { loadSettings, saveSettings, LOCALE_OPTIONS, CURRENCY_OPTIONS, MARKET_OPTIONS, RESTORED_EVENT } from '../store.js';
 import { t } from '../i18n.js';
 import { Landing } from './Landing.js';
@@ -14,6 +15,7 @@ import { DebtPayoff } from './DebtPayoff.js';
 import { Retire } from './Retire.js';
 import { Bonds } from './Bonds.js';
 import { Footer } from './Footer.js';
+import { NotFound } from './NotFound.js';
 
 // No-JS fallback hook: without JS the nav panel stays visible (see CSS).
 document.documentElement.classList.add('js');
@@ -33,18 +35,37 @@ export function App() {
     const [settingsOpen, setSettingsOpen] = useState(false);
     const settingsButtonRef = useRef(null);
     const calcButtonRef = useRef(null);
+    const menuButtonRef = useRef(null);
+    // Set when the calculators panel was opened by hovering, so the click
+    // that usually follows pins it open instead of toggling it shut.
+    const hoverOpened = useRef(false);
+    // Latest open state for the window-level Escape handler (registered once).
+    const openState = useRef({});
+    openState.current = { menuOpen, calcOpen, settingsOpen };
+    const lastPath = useRef(window.location.pathname);
     const locale = settings.locale;
 
     useEffect(() => {
         const h = () => {
+            const path = window.location.pathname;
+            const samePage = path === lastPath.current;
+            lastPath.current = path;
             setRoute(getCurrentRoute());
             setMenuOpen(false);
             setCalcOpen(false);
             setSettingsOpen(false);
-            window.scrollTo(0, 0);
-            // Move screen-reader/keyboard focus to the new page (main is
-            // tabindex=-1 so this never shows a focus ring on click nav).
-            requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }));
+            // In-page hash links (#faq) also fire popstate: let the browser
+            // keep its scroll to the anchor instead of jumping to the top.
+            if (samePage) return;
+            const hash = window.location.hash.slice(1);
+            if (!hash) window.scrollTo(0, 0);
+            requestAnimationFrame(() => {
+                const target = hash && document.getElementById(decodeURIComponent(hash));
+                if (target) target.scrollIntoView();
+                // Move screen-reader/keyboard focus to the new page (main is
+                // tabindex=-1 so this never shows a focus ring on click nav).
+                document.getElementById('main')?.focus({ preventScroll: true });
+            });
         };
         window.addEventListener('popstate', h);
         return () => window.removeEventListener('popstate', h);
@@ -52,42 +73,43 @@ export function App() {
     useEffect(() => {
         const onKey = (e) => {
             if (e.key !== 'Escape') return;
-            const returnToSettings = settingsOpen;
-            const returnToCalculators = calcOpen;
+            const { menuOpen: m, calcOpen: c, settingsOpen: s } = openState.current;
+            if (!m && !c && !s) return;
             setMenuOpen(false); setCalcOpen(false); setSettingsOpen(false);
+            hoverOpened.current = false;
+            // Return focus to the control that opened what just closed.
             requestAnimationFrame(() => {
-                if (returnToSettings) settingsButtonRef.current?.focus();
-                else if (returnToCalculators) calcButtonRef.current?.focus();
+                if (s) settingsButtonRef.current?.focus();
+                else if (c) calcButtonRef.current?.focus();
+                else if (m) menuButtonRef.current?.focus();
             });
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
     }, []);
     useEffect(() => {
-        if (!calcOpen && !settingsOpen) return;
+        if (!calcOpen && !settingsOpen && !menuOpen) return;
         const onDown = (e) => {
-            if (!e.target.closest('.nav-drop')) setCalcOpen(false);
+            if (!e.target.closest('.nav-drop')) { setCalcOpen(false); hoverOpened.current = false; }
             if (!e.target.closest('.settings-drop')) setSettingsOpen(false);
+            // Mobile menu: a tap anywhere outside the panel and its toggle closes it.
+            if (!e.target.closest('#primary-nav') && !e.target.closest('.menu-toggle')) setMenuOpen(false);
         };
         document.addEventListener('pointerdown', onDown);
         return () => document.removeEventListener('pointerdown', onDown);
-    }, [calcOpen, settingsOpen]);
+    }, [calcOpen, settingsOpen, menuOpen]);
+    // Keep the URL in the UI language (each language version is its own
+    // canonical page); replaceState so the switch adds no history entry.
     useEffect(() => {
-        const titles = {
-            home: t(locale, 'nav.home'),
-            portofolio: t(locale, 'nav.portfolio'),
-            'mutual-funds': t(locale, 'nav.mutualFunds'),
-            stocks: t(locale, 'nav.stocks'),
-            'term-deposits': t(locale, 'nav.termDeposits'),
-            ev: t(locale, 'nav.ev'),
-            'rent-buy': t(locale, 'nav.rentBuy'),
-            'flat-loan': t(locale, 'nav.flatLoan'),
-            'debt-payoff': t(locale, 'nav.debtPayoff'),
-            retire: t(locale, 'nav.retire'),
-            bonds: t(locale, 'nav.bonds'),
-        };
-        document.title = `${titles[route] || 'Beruang'} · Beruang`;
+        const { pathname, search, hash } = window.location;
+        const want = localize(pathname, locale);
+        if (want !== pathname) {
+            history.replaceState(history.state, '', want + search + hash);
+            lastPath.current = want;
+        }
     }, [route, locale]);
+    // Same descriptive titles the server sends (Rust test keeps them equal).
+    useEffect(() => { document.title = t(locale, `pageTitle.${route}`); }, [route, locale]);
     useEffect(() => { saveSettings(settings); document.documentElement.lang = locale.split('-')[0]; }, [settings]);
     // A backup restore writes settings straight to storage; pick them up so
     // the next settings change doesn't save the stale in-memory copy over them.
@@ -111,23 +133,18 @@ export function App() {
         'debt-payoff': html`<${DebtPayoff} settings=${settings} />`,
         retire: html`<${Retire} settings=${settings} />`,
         bonds: html`<${Bonds} settings=${settings} />`,
+        'not-found': html`<${NotFound} locale=${locale} />`,
     };
 
-    // Canonical order everywhere (header, mobile menu, footer):
-    // home → calculators group → portfolio.
-    const calcLinks = [
-        { to: '/kalkulator/reksa-dana', key: 'mutual-funds', labelKey: 'nav.mutualFunds', descKey: 'home.calcMfDesc' },
-        { to: '/kalkulator/saham', key: 'stocks', labelKey: 'nav.stocks', descKey: 'home.calcStocksDesc' },
-        { to: '/kalkulator/deposito', key: 'term-deposits', labelKey: 'nav.termDeposits', descKey: 'home.calcTdDesc' },
-        { to: '/kalkulator/mobil-listrik', key: 'ev', labelKey: 'nav.ev', descKey: 'home.evDesc' },
-        { to: '/kalkulator/sewa-vs-beli', key: 'rent-buy', labelKey: 'nav.rentBuy', descKey: 'home.rentBuyDesc' },
-        { to: '/kalkulator/bunga-flat', key: 'flat-loan', labelKey: 'nav.flatLoan', descKey: 'home.flatDesc' },
-        { to: '/kalkulator/lunas-utang', key: 'debt-payoff', labelKey: 'nav.debtPayoff', descKey: 'home.debtDesc' },
-        { to: '/kalkulator/dana-pensiun', key: 'retire', labelKey: 'nav.retire', descKey: 'home.retireDesc' },
-        { to: '/kalkulator/obligasi', key: 'bonds', labelKey: 'nav.bonds', descKey: 'home.calcBondsDesc' },
-    ];
+    // Same order everywhere (header, mobile menu, footer): home, the
+    // calculators group (homepage grouping), portfolio. Links point at the
+    // page in the current UI language.
+    const calcLinks = CALC_LINKS.map(l => ({ ...l, to: localize(l.to, locale) }));
     const calcActive = calcLinks.some(l => l.key === route);
-    const go = (e, to) => { e.preventDefault(); setMenuOpen(false); setCalcOpen(false); navigate(to); };
+    const go = (e, to) => {
+        if (followLink(e, to)) { setMenuOpen(false); setCalcOpen(false); hoverOpened.current = false; }
+    };
+    const hoverCapable = () => window.matchMedia?.('(hover: hover)').matches;
 
     return html`
         <div>
@@ -152,12 +169,12 @@ export function App() {
                                 </label>
                                 <label>${t(locale, 'settings.currency')}
                                     <select value=${settings.currency} onChange=${e=>setSettings({...settings, currency:e.target.value})}>
-                                        ${CURRENCY_OPTIONS.map(o=> html`<option value=${o.value}>${o.label}</option>`)}
+                                        ${CURRENCY_OPTIONS.map(o=> html`<option value=${o.value}>${t(locale, o.labelKey)}</option>`)}
                                     </select>
                                 </label>
                                 <label>${t(locale, 'settings.market')}
                                     <select value=${settings.market} onChange=${e=>setSettings({...settings, market:e.target.value})}>
-                                        ${MARKET_OPTIONS.map(o=> html`<option value=${o.value}>${o.label}</option>`)}
+                                        ${MARKET_OPTIONS.map(o=> html`<option value=${o.value}>${t(locale, o.labelKey)}</option>`)}
                                     </select>
                                 </label>
                                 <label>${t(locale, 'settings.taxRate')} (%)
@@ -169,13 +186,20 @@ export function App() {
                             ${dark ? sunIcon : moonIcon} ${dark ? t(locale, 'ui.themeLight') : t(locale, 'ui.themeDark')}
                         </button>
                     </div>
-                    <button class="menu-toggle" aria-expanded=${menuOpen} aria-controls="primary-nav" aria-label=${t(locale, 'ui.menu')} onClick=${() => setMenuOpen(!menuOpen)}>
+                    <button ref=${menuButtonRef} class="menu-toggle" aria-expanded=${menuOpen} aria-controls="primary-nav" aria-label=${t(locale, 'ui.menu')} onClick=${() => setMenuOpen(!menuOpen)}>
                         <span class=${menuOpen ? 'menu-icon open' : 'menu-icon'} aria-hidden="true"></span>
                     </button>
                     <nav id="primary-nav" class=${menuOpen ? 'topnav open' : 'topnav'} aria-label=${t(locale, 'ui.navLabel')}>
                         <a href="/" class=${route==='home'?'active':''} aria-current=${route==='home' ? 'page' : null} onClick=${e=>go(e, '/')}>${t(locale, 'nav.home')}</a>
-                        <div class="nav-drop" onPointerEnter=${() => { if (window.matchMedia?.('(hover: hover)').matches) setCalcOpen(true); }} onPointerLeave=${() => { if (window.matchMedia?.('(hover: hover)').matches) setCalcOpen(false); }}>
-                            <button ref=${calcButtonRef} type="button" class=${calcActive ? 'nav-drop__btn active' : 'nav-drop__btn'} aria-expanded=${calcOpen} aria-controls="calc-menu" onClick=${() => setCalcOpen(!calcOpen)} onKeyDown=${e => {
+                        <div class="nav-drop"
+                            onPointerEnter=${e => { if (e.pointerType === 'mouse' && hoverCapable() && !calcOpen) { hoverOpened.current = true; setCalcOpen(true); } }}
+                            onPointerLeave=${e => { if (e.pointerType === 'mouse' && hoverOpened.current) { hoverOpened.current = false; setCalcOpen(false); } }}>
+                            <button ref=${calcButtonRef} type="button" class=${calcActive ? 'nav-drop__btn active' : 'nav-drop__btn'} aria-expanded=${calcOpen} aria-controls="calc-menu" onClick=${() => {
+                                // A click after hover-open pins the panel (it stays when the
+                                // pointer leaves); otherwise the button toggles.
+                                if (hoverOpened.current) { hoverOpened.current = false; return; }
+                                setCalcOpen(!calcOpen);
+                            }} onKeyDown=${e => {
                                 if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
                                     e.preventDefault();
                                     setCalcOpen(true);
@@ -207,7 +231,7 @@ export function App() {
                 </div>
             </header>
             <main id="main" tabindex="-1">
-                ${pages[route] || pages.home}
+                ${pages[route] || pages['not-found']}
             </main>
             <${Footer} settings=${settings} />
         </div>
