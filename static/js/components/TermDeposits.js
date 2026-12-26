@@ -11,13 +11,14 @@ import { AssetChart } from './AssetChart.js';
 import { MaturityPanel } from './MaturityPanel.js';
 import { DepositSchedule } from './DepositSchedule.js';
 import { DepositInterest } from './DepositInterest.js';
-import { formatCurrency, formatPercent, errorMessage } from '../utils.js';
+import { formatCurrency, formatPercent, errorMessage, todayIso, formatDate } from '../utils.js';
 import { HowTo } from './HowTo.js';
 import { Crumbs } from './Crumbs.js';
 import { RelatedCalcs } from './RelatedCalcs.js';
 import { InfoTip } from './InfoTip.js';
 import { ResultsSection, ResultStatus } from './ResultStatus.js';
 import { useSharedView, SharedBanner } from './SharedView.js';
+import { useUndo, UndoBar } from './Undo.js';
 
 function addMonths(dateString, months) {
     if (!dateString) return '';
@@ -42,11 +43,22 @@ export function TermDeposits({ settings }) {
     const [td, setTd] = useState(()=> loadLedgers()['term-deposits']);
     const [entries, setEntries] = useState(()=> loadLedgers()['term-deposits'].entries);
     const [apy, setApy] = useState(()=> loadLedgers()['term-deposits'].apy);
+    // The APY field keeps its own text: re-formatting a controlled value on
+    // every keystroke turned a cleared field into "0.00" and fought typing.
+    const apyPct = (v) => String(+(Number(v || 0) * 100).toFixed(4));
+    const [apyText, setApyText] = useState(() => apyPct(apy));
+    useEffect(() => {
+        // Sync only when the rate changed elsewhere (sample, import, restore).
+        if (Number(apyText.replace(',', '.')) / 100 !== Number(apy)) setApyText(apyPct(apy));
+    }, [apy]);
+    const apyNum = Number(apyText.replace(',', '.'));
+    const apyInvalid = apyText.trim() === '' || !Number.isFinite(apyNum) || apyNum < 0 || apyNum > 100;
     const [result, setResult] = useState(()=> loadLedgers().results['term-deposits']);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [notice, setNotice] = useState('');
     const sv = useSharedView();
+    const undo = useUndo();
 
     // Shared view never writes the visitor's own ledger.
     function persist(next, rate) {
@@ -102,15 +114,17 @@ export function TermDeposits({ settings }) {
         persist(entries, v);
     }
     function addRow(){
-        const date = new Date().toISOString().slice(0,10);
+        const date = todayIso();
         const next = [...entries, { date, installment_amount:1000, current_value:1000, term_months:12, maturity_date:addMonths(date, 12), maturity_auto:true }];
         setEntries(next);
         persist(next, apy);
     }
     function rm(idx){
+        const prev = entries;
         const next = entries.filter((_,i)=>i!==idx);
         setEntries(next);
         persist(next, apy);
+        undo.offer(t(settings.locale, 'undo.rowRemoved'), () => { setEntries(prev); persist(prev, apy); });
     }
     function loadSample(){
         const next = SAMPLE_TD.entries.map(e => ({ ...e }));
@@ -135,6 +149,16 @@ export function TermDeposits({ settings }) {
     // JSON snapshots may carry apy alongside entries, honor it. Importing
     // is an explicit act on the visitor's own ledger.
     function importRows(rows, apyOverride) {
+        const before = loadLedgers();
+        const prevTd = before['term-deposits'];
+        const prevResult = before.results['term-deposits'];
+        undo.offer(t(settings.locale, 'undo.imported', { rows: rows.length }), () => {
+            const l = loadLedgers();
+            l['term-deposits'] = prevTd;
+            l.results['term-deposits'] = prevResult;
+            saveLedgers(l);
+            setEntries(prevTd.entries); setApy(prevTd.apy); setResult(prevResult);
+        });
         sv.leave();
         const rate = Number.isFinite(Number(apyOverride)) ? Number(apyOverride) : Number(apy);
         setEntries(rows);
@@ -149,6 +173,11 @@ export function TermDeposits({ settings }) {
         const rows = rowsOverride || entries;
         const rate = apyOverride ?? apy;
         setLoading(true); setError(''); setNotice('');
+        if (apyOverride == null && apyInvalid) {
+            setLoading(false);
+            setError(t(settings.locale, 'validate.apyRange'));
+            return;
+        }
         if (!rows.length) {
             setLoading(false);
             setError(t(settings.locale, 'error.atLeastOneRow'));
@@ -198,10 +227,18 @@ export function TermDeposits({ settings }) {
         <${HowTo} locale=${locale} startOpen=${!result} steps=${[t(locale,'howto.td1'), t(locale,'howto.td2'), t(locale,'howto.td3')]} />
         ${sv.active && html`<${SharedBanner} locale=${locale} count=${entries.length} mineCount=${loadLedgers()['term-deposits'].entries.length} onSave=${saveShared} onBack=${backToMine} />`}
         <div class="card">
-            <label>${t(locale, 'form.apy')} (${t(locale, 'calc.apyHint')}) <${InfoTip} locale=${locale} tipKey="glossary.apy" />
-                <input type="number" min="0" max="100" step="0.01" value=${(Number(apy) * 100).toFixed(2)} onInput=${e=>setApySave((Number(e.target.value) || 0) / 100)} aria-describedby="apy-help" />
+            <label for="td-apy">${t(locale, 'form.apy')} (${t(locale, 'calc.apyHint')}) <${InfoTip} locale=${locale} tipKey="glossary.apy" />
+                <input id="td-apy" type="text" inputmode="decimal" value=${apyText} aria-invalid=${apyInvalid}
+                    aria-describedby=${apyInvalid ? 'apy-help apy-error' : 'apy-help'}
+                    onInput=${e => {
+                        const v = e.target.value;
+                        setApyText(v);
+                        const n = Number(v.replace(',', '.'));
+                        if (v.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 100) setApySave(n / 100);
+                    }} />
             </label>
             <p id="apy-help" class="muted" style="font-size:var(--fs-sm); margin:6px 0 0">${t(locale, 'calc.apyAppliesAll')} ${t(locale, 'form.percentExample')}</p>
+            ${apyInvalid && html`<p id="apy-error" style="color:var(--danger); font-size:var(--fs-sm); margin:4px 0 0">${t(locale, 'validate.apyRange')}</p>`}
         </div>
         <div class="card">
             ${entries.map((e,idx)=> html`<div class="deposit-row">
@@ -210,10 +247,10 @@ export function TermDeposits({ settings }) {
                 <label>${t(locale, 'form.date')} <input type="date" value=${e.date} onInput=${ev=>upd(idx,'date',ev.target.value)} /></label>
                 <label>${t(locale, 'form.installmentAmount')} <${AmountInput} locale=${locale} value=${e.installment_amount} onInput=${ev=>upd(idx,'installment_amount',ev.target.value)} /></label>
                 <label>${t(locale, 'form.currentValue')} <${AmountInput} locale=${locale} value=${e.current_value} onInput=${ev=>upd(idx,'current_value',ev.target.value)} /></label>
-                <label>${t(locale, 'form.termMonths')} <${InfoTip} locale=${locale} tipKey="glossary.termMonths" /> <input type="number" min="1" value=${e.term_months} onInput=${ev=>upd(idx,'term_months',ev.target.value)} /></label>
+                <label for=${`td-term-${idx}`}>${t(locale, 'form.termMonths')} <${InfoTip} locale=${locale} tipKey="glossary.termMonths" /> <input id=${`td-term-${idx}`} type="number" min="1" value=${e.term_months} onInput=${ev=>upd(idx,'term_months',ev.target.value)} /></label>
                 </div>
                 <details class="maturity-details">
-                    <summary>${t(locale, 'form.maturityDate')} <${InfoTip} locale=${locale} tipKey="glossary.maturityDate" />${e.maturity_date ? ` · ${e.maturity_date}` : ''}</summary>
+                    <summary>${t(locale, 'form.maturityDate')} <${InfoTip} locale=${locale} tipKey="glossary.maturityDate" />${e.maturity_date ? ` · ${formatDate(e.maturity_date, locale)}` : ''}</summary>
                     <label>${t(locale, 'form.maturityDate')} <input type="date" value=${e.maturity_date||''} placeholder=${t(locale, 'form.maturityAuto')} onInput=${ev=>upd(idx,'maturity_date',ev.target.value)} /></label>
                 </details>
             </div>`)}
@@ -251,6 +288,7 @@ export function TermDeposits({ settings }) {
                 {key:'maturity_status', label:t(locale, 'depositMaturity.status')},
             ]} />
         </${ResultsSection}>`}
+        <${UndoBar} undo=${undo} locale=${settings.locale} />
         <${LedgerIo} asset="term-deposits" entries=${entries} locale=${locale} onImport=${importRows} />
         <${RelatedCalcs} current="term-deposits" settings=${settings} />
     </div>`;
