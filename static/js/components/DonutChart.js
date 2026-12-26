@@ -1,6 +1,6 @@
 import { html } from '../vendor/preact-htm-signals.js';
 import { t } from '../i18n.js';
-import { formatCurrency } from '../utils.js';
+import { formatCurrency, formatFixed } from '../utils.js';
 
 // Zero-dependency SVG port of the legacy Vue PortfolioDonut
 // (Chart.js Doughnut → stroked-circle segments; no npm).
@@ -35,10 +35,10 @@ export function DonutChart({ series, settings }) {
                 ${segs.map(s => html`<div style="display:flex; align-items:center; gap:8px">
                     <span aria-hidden="true" style="display:inline-block; width:12px; height:12px; border-radius:3px; background:${s.color}"></span>
                     <span>${s.label}</span>
-                    <span class="muted">${formatCurrency(s.value, locale, settings.currency)} (${(s.frac * 100).toFixed(1)}%)</span>
+                    <span class="muted">${formatCurrency(s.value, locale, settings.currency)} (${formatFixed(s.frac * 100, locale, 1)}%)</span>
                 </div>`)}
             </div>
         </div>
-        <p class="chart-summary">${t(locale, 'overview.allocationSummary', { asset: segs[0].label, percent: (segs[0].frac * 100).toFixed(1) })}</p>
+        <p class="chart-summary">${t(locale, 'overview.allocationSummary', { asset: segs[0].label, percent: formatFixed(segs[0].frac * 100, locale, 1) })}</p>
     </div>`;
 }

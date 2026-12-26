@@ -1,7 +1,7 @@
 import { html } from '../vendor/preact-htm-signals.js';
 import { useChartWidth } from '../chartWidth.js';
 import { t } from '../i18n.js';
-import { formatCurrency, formatCompactCurrency } from '../utils.js';
+import { formatCurrency, formatCompactCurrency, formatAxis, yearLabel } from '../utils.js';
 
 // Zero-dependency SVG crossover chart: cumulative cash paid buying vs
 // renting over the tenor, with a breakeven marker when the lines cross.
@@ -44,14 +44,14 @@ export function RentBuyChart({ schedule, breakEvenMonths, settings }) {
             <title>${svgLabel}</title>
             ${yTicks.map(v => html`<g>
                 <line x1=${padL} y1=${y(v)} x2=${w - padR} y2=${y(v)} style="stroke:var(--chart-grid)" stroke-width="1" stroke-dasharray="3 4" />
-                <text x=${padL - 6} y=${y(v) + 3} font-size="9" text-anchor="end" style="fill:var(--chart-tick)" font-family="monospace">${v >= 1000000 ? `${Math.round(v / 1000000)}M` : v >= 1000 ? `${Math.round(v / 1000)}k` : v}</text>
+                <text x=${padL - 6} y=${y(v) + 3} font-size="9" text-anchor="end" style="fill:var(--chart-tick)" font-family="monospace">${formatAxis(v, locale)}</text>
             </g>`)}
             ${crossX && html`<line x1=${crossX.x} y1=${padT} x2=${crossX.x} y2=${padT + plotH} style="stroke:var(--chart-tick)" stroke-width="1" stroke-dasharray="4 3" />`}
             <path d=${line(buy)} fill="none" style="stroke:var(--chart-blue)" stroke-width="2" />
             <path d=${line(rent)} fill="none" style="stroke:var(--chart-orange)" stroke-width="2" />
             ${crossX && html`<circle cx=${crossX.x} cy=${crossX.y} r="4.5" style="fill:var(--success);stroke:var(--surface)" stroke-width="2" />`}
             ${rows.map((r, i) => i % Math.ceil(rows.length / 6) === 0
-                ? html`<text x=${x(i)} y=${h - 8} font-size="9" text-anchor="middle" style="fill:var(--chart-tick)">Y${r.year}</text>`
+                ? html`<text x=${x(i)} y=${h - 8} font-size="9" text-anchor="middle" style="fill:var(--chart-tick)">${yearLabel(r.year, locale)}</text>`
                 : '')}
         </svg>
         <div class="muted chart-legend">

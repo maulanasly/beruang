@@ -41,6 +41,7 @@ export function formatCellValue(key, value, locale, currency) {
     if (value == null) return '-';
     const k = String(key).toLowerCase();
     const percentKeys = new Set(['xirr','roi','mom_return','apy','monthly_rate','dividend_yield']);
+    if (k === 'date' || k.endsWith('_date')) return formatDate(value, locale);
     if (k === 'xirr') return formatRate(value, locale);
     if (percentKeys.has(k)) return formatPercent(value, locale);
     if (k.includes('value') || k.includes('installment') || k.includes('contribution') || k.includes('purchase') || k.includes('dividend') || k.includes('interest') || k.includes('fv') || k.includes('invested')) {
@@ -65,4 +66,47 @@ export function displaySymbol(symbol, market = 'IDX') {
     const suffix = market === 'IDX' ? '.JK' : '';
     if (!suffix) return symbol;
     return symbol.endsWith(suffix) ? symbol.slice(0, -suffix.length) : symbol;
+}
+
+// Chart axis ticks: locale-aware compact numbers. A hand-rolled "625M"
+// reads as 625 miliar (1e9) in id-ID; Intl gives "625 jt" there and
+// "625M" in en-US.
+const axisFmtCache = {};
+export function formatAxis(value, locale = 'id-ID') {
+    if (value == null || isNaN(value)) return '';
+    axisFmtCache[locale] ??= new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    return axisFmtCache[locale].format(value);
+}
+/** Short period labels for chart axes and timelines ("Th3" / "Y3"). */
+export function yearLabel(n, locale) { return t(locale, 'chart.year', { n }); }
+export function monthLabel(n, locale) { return t(locale, 'chart.month', { n }); }
+
+/** Locale number with a fixed number of decimals (9,4 in id-ID). */
+export function formatFixed(value, locale = 'id-ID', digits = 1) {
+    if (value == null || isNaN(value)) return '-';
+    return new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+}
+
+/** ISO "YYYY-MM-DD" to a short local date without the UTC shift of new Date(iso). */
+export function formatDate(iso, locale = 'id-ID', opts = { day: 'numeric', month: 'short', year: 'numeric' }) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''));
+    if (!m) return iso == null ? '-' : String(iso);
+    return new Intl.DateTimeFormat(locale, opts).format(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+}
+
+/**
+ * One translated message per failure class. Raw server details are
+ * English, use 0-based field paths, and arrive JSON-quoted; users get a
+ * localized sentence instead (client-side validation names the field).
+ */
+export function errorMessage(e, locale = 'id-ID') {
+    const s = e?.status;
+    if (s === 422) return t(locale, 'error.rejected');
+    if (s === 502) return t(locale, 'error.market502');
+    if (s === 504) return t(locale, 'error.market504');
+    if (s >= 500) return t(locale, 'error.server');
+    if (s) return t(locale, 'error.requestFailed');
+    // fetch() network failures are TypeErrors; our own thrown messages are
+    // already translated.
+    return e instanceof TypeError ? t(locale, 'error.network') : (e?.message || t(locale, 'error.requestFailed'));
 }

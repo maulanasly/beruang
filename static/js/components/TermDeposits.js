@@ -11,7 +11,7 @@ import { AssetChart } from './AssetChart.js';
 import { MaturityPanel } from './MaturityPanel.js';
 import { DepositSchedule } from './DepositSchedule.js';
 import { DepositInterest } from './DepositInterest.js';
-import { formatCurrency, formatPercent } from '../utils.js';
+import { formatCurrency, formatPercent, errorMessage } from '../utils.js';
 import { HowTo } from './HowTo.js';
 import { Crumbs } from './Crumbs.js';
 import { RelatedCalcs } from './RelatedCalcs.js';
@@ -187,7 +187,7 @@ export function TermDeposits({ settings }) {
                 document.querySelector('[data-results]')?.scrollIntoView();
                 document.getElementById('results-heading')?.focus({ preventScroll: true });
             });
-        }catch(e){ setError(String(e.detail ?? e.message)); } finally{ setLoading(false); }
+        }catch(e){ setError(errorMessage(e, settings.locale)); } finally{ setLoading(false); }
     }
 
     const locale = settings.locale;

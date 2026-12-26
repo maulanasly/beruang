@@ -1,6 +1,7 @@
 import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { debtPayoffComparison } from '../api.js';
-import { formatCurrency, formatCompactCurrency } from '../utils.js';
+import { formatCurrency, formatCompactCurrency, monthLabel, errorMessage } from '../utils.js';
+import { fieldError } from '../validate.js';
 import { t } from '../i18n.js';
 import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink } from '../share.js';
@@ -46,14 +47,44 @@ export function DebtPayoff({ settings }) {
         if (debts.length > 1) setDebts(debts.filter((_, j) => j !== i));
     }
 
+    /** Per-debt checks mirroring src/calc/debt.rs, named "Utang N: field". */
+    function debtError(ds, ex) {
+        if (!ds.length || ds.length > 12) return t(locale, 'validate.debtCount');
+        for (let i = 0; i < ds.length; i++) {
+            const d = ds[i];
+            const tag = t(locale, 'debt.debtN', { n: i + 1 });
+            const name = String(d.name || '').trim();
+            if (!name || name.length > 64) return t(locale, 'validate.debtName', { debt: tag });
+            const rules = [
+                { key: 'balance', text: `${tag}: ${t(locale, 'debt.balance')}`, min: 0, gt: true },
+                { key: 'annual_rate', text: `${tag}: ${t(locale, 'debt.annualRate')}`, min: 0, max: 100 },
+            ];
+            if (d.rate_kind === 'flat') {
+                rules.push({ key: 'tenor_months', text: `${tag}: ${t(locale, 'debt.tenorMonths')}`, min: 1, max: 360, int: true });
+            }
+            const bad = fieldError(d, rules, locale);
+            if (bad) return bad;
+            if (d.rate_kind !== 'flat') {
+                // The minimum must beat the first month's interest or the debt never shrinks.
+                const interest = Number(d.balance) * Number(d.annual_rate) / 100 / 12;
+                if (!(Number(d.min_payment) > interest)) {
+                    return t(locale, 'validate.debtMin', { debt: tag, amount: formatCurrency(interest, locale, currency) });
+                }
+            }
+        }
+        return fieldError({ extra: ex }, [{ key: 'extra', label: 'debt.extraPayment', min: 0, optional: true }], locale);
+    }
+
     async function onCompare(inputsOverride) {
-        const ds = inputsOverride?.debts || debts;
+        // Malformed share links may carry nulls or non-objects; keep only real rows.
+        const ds = (inputsOverride?.debts || debts).filter(d => d && typeof d === 'object').map(d => ({ ...BLANK_DEBT, ...d }));
         const ex = inputsOverride?.extra_payment ?? extra;
+        // Show shared inputs even when they fail validation.
+        if (inputsOverride) { setDebts(ds.length ? ds : [{ ...BLANK_DEBT }]); setExtra(ex); }
+        const invalid = debtError(ds, ex);
+        if (invalid) { setError(invalid); return; }
         setLoading(true); setError('');
         try {
-            if (!Array.isArray(ds) || !ds.length || ds.length > 12) {
-                throw new Error(t(locale, 'error.validationFailed'));
-            }
             const payloadDebts = ds.map(d => ({
                 name: String(d.name || '').trim(),
                 balance: Number(d.balance),
@@ -63,21 +94,12 @@ export function DebtPayoff({ settings }) {
                 min_payment: Number(d.min_payment) || 0,
             }));
             const payload = { debts: payloadDebts, extra_payment: Number(ex) || 0 };
-            if (payloadDebts.some(d => !d.name || !Number.isFinite(d.balance) || d.balance <= 0
-                || !Number.isFinite(d.annual_rate) || d.annual_rate < 0 || d.annual_rate > 1
-                || !Number.isFinite(payload.extra_payment) || payload.extra_payment < 0)) {
-                throw new Error(t(locale, 'error.validationFailed'));
-            }
             const data = await debtPayoffComparison(payload);
             data.calculatedAt = new Date().toISOString();
             setResult(data);
-            setCalculatedInputs(JSON.stringify({ debts: ds.map(d => ({ ...BLANK_DEBT, ...d })), extra_payment: ex }));
-            if (inputsOverride) {
-                setDebts(ds.map(d => ({ ...BLANK_DEBT, ...d })));
-                setExtra(ex);
-            }
+            setCalculatedInputs(JSON.stringify({ debts: ds, extra_payment: ex }));
             requestAnimationFrame(() => { document.querySelector('[data-results]')?.scrollIntoView(); document.getElementById('results-heading')?.focus({ preventScroll: true }); });
-        } catch (e) { setError(e.detail ? JSON.stringify(e.detail) : e.message); }
+        } catch (e) { setError(errorMessage(e, locale)); }
         finally { setLoading(false); }
     }
 
@@ -88,9 +110,13 @@ export function DebtPayoff({ settings }) {
         if (saved <= 0 && months <= 0) {
             return { tone: 'var(--chart-orange)', text: t(locale, 'debt.verdictTie'), sub: t(locale, 'debt.method') };
         }
+        // Name only the gains that exist: never "0 bulan" or "-2 bulan".
+        const amount = formatCompactCurrency(saved, locale, currency);
+        const key = saved > 0 && months > 0 ? 'debt.verdictSave'
+            : saved > 0 ? 'debt.verdictSaveAmount' : 'debt.verdictSaveMonths';
         return {
             tone: 'var(--success)',
-            text: t(locale, 'debt.verdictSave', { amount: formatCompactCurrency(saved, locale, currency), months }),
+            text: t(locale, key, { amount, months }),
             sub: t(locale, 'debt.method'),
         };
     }
@@ -107,7 +133,7 @@ export function DebtPayoff({ settings }) {
             <div class="amount" style="font-size:var(--fs-md)">${t(locale, 'debt.monthsFree', { months: plan.total_months })}</div>
             <div class="muted" style="font-size:var(--fs-sm); margin-top:4px">${t(locale, 'debt.planInterest')} <span class="num" title=${full(plan.total_interest)}>${cc(plan.total_interest)}</span> · ${t(locale, 'debt.firstWin', { month: plan.first_win_month })}</div>
             <div style="display:grid; gap:4px; margin-top:8px; font-size:var(--fs-sm)">
-                ${plan.debts.map(d => html`<div style="display:flex; justify-content:space-between; gap:8px"><span>${d.name}</span><span class="num">M${d.payoff_month} · <span title=${full(d.interest_paid)}>${cc(d.interest_paid)}</span></span></div>`)}
+                ${plan.debts.map(d => html`<div style="display:flex; justify-content:space-between; gap:8px"><span>${d.name}</span><span class="num">${monthLabel(d.payoff_month, locale)} · <span title=${full(d.interest_paid)}>${cc(d.interest_paid)}</span></span></div>`)}
             </div>
         </div>`;
     }

@@ -1,6 +1,7 @@
 import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { retireComparison } from '../api.js';
-import { formatCurrency, formatCompactCurrency } from '../utils.js';
+import { formatCurrency, formatCompactCurrency, errorMessage, formatFixed } from '../utils.js';
+import { fieldError } from '../validate.js';
 import { t } from '../i18n.js';
 import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink } from '../share.js';
@@ -22,6 +23,17 @@ const FIELDS = [
 
 // Percent on screen, fractions on the wire (same convention as rent-buy).
 const RATE_FIELDS = ['inflation_annual', 'invest_return_annual', 'withdrawal_rate'];
+
+// Mirrors src/calc/retire.rs bounds (rates on screen are percent).
+const RULES = [
+    { key: 'years_to_retire', label: 'retire.yearsToRetire', min: 1, max: 50, int: true },
+    { key: 'monthly_need_today', label: 'retire.monthlyNeed', min: 0, gt: true },
+    { key: 'inflation_annual', label: 'retire.inflation', min: 0, max: 100 },
+    { key: 'invest_return_annual', label: 'retire.investReturn', min: 0, max: 100 },
+    { key: 'current_savings', label: 'retire.currentSavings', min: 0 },
+    { key: 'withdrawal_rate', label: 'retire.withdrawalRate', min: 0, gt: true, max: 100 },
+    { key: 'current_monthly_invest', label: 'retire.currentMonthly', min: 0 },
+];
 
 const DEFAULTS = {
     years_to_retire: 20, monthly_need_today: 10000000,
@@ -50,6 +62,10 @@ export function Retire({ settings }) {
 
     async function onCompare(inputsOverride) {
         const inputs = { ...DEFAULTS, ...(inputsOverride || form) };
+        // Show shared inputs even when they fail validation.
+        if (inputsOverride) setForm({ ...inputs });
+        const invalid = fieldError(inputs, RULES, locale);
+        if (invalid) { setError(invalid); return; }
         setLoading(true); setError('');
         try {
             const payload = Object.fromEntries(
@@ -58,19 +74,12 @@ export function Retire({ settings }) {
                     RATE_FIELDS.includes(key) ? Number(inputs[key]) / 100 : Number(inputs[key]),
                 ]),
             );
-            if (RATE_FIELDS.some((key) => !(Number(inputs[key]) >= 0 && Number(inputs[key]) <= 100))) {
-                throw new Error(t(locale, 'error.validationFailed'));
-            }
-            if (FIELDS.some(([key]) => !Number.isFinite(payload[key]) || payload[key] < 0)) {
-                throw new Error(t(locale, 'error.validationFailed'));
-            }
             const data = await retireComparison(payload);
             data.calculatedAt = new Date().toISOString();
             setResult(data);
             setCalculatedInputs(JSON.stringify(inputs));
-            if (inputsOverride) setForm({ ...inputs });
             requestAnimationFrame(() => { document.querySelector('[data-results]')?.scrollIntoView(); document.getElementById('results-heading')?.focus({ preventScroll: true }); });
-        } catch (e) { setError(e.detail ? JSON.stringify(e.detail) : e.message); }
+        } catch (e) { setError(errorMessage(e, locale)); }
         finally { setLoading(false); }
     }
 
@@ -125,7 +134,7 @@ export function Retire({ settings }) {
                 <div class="card"><div class="smallcaps">${t(locale, 'retire.targetFund')}</div><div class="amount" title=${full(result.target_fund)} style="font-size:var(--fs-md)">${cc(result.target_fund)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'retire.requiredMonthly')}</div><div class="amount" title=${full(result.required_monthly)} style="font-size:var(--fs-md)">${cc(result.required_monthly)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'retire.needAtRetirement')}</div><div class="amount" title=${full(result.need_at_retirement_monthly)} style="font-size:var(--fs-md)">${cc(result.need_at_retirement_monthly)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'retire.onTrack')}</div><div class="amount" style="font-size:var(--fs-md); color:${result.funded_ratio >= 1 ? 'var(--success)' : 'var(--chart-orange)'}">${(result.funded_ratio * 100).toFixed(0)}%</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'retire.onTrack')}</div><div class="amount" style="font-size:var(--fs-md); color:${result.funded_ratio >= 1 ? 'var(--success)' : 'var(--chart-orange)'}">${formatFixed(result.funded_ratio * 100, locale, 0)}%</div></div>
             </div>
             <${RetireChart} schedule=${result.schedule} targetFund=${result.target_fund} settings=${settings} />
             <div class="card">
@@ -133,12 +142,12 @@ export function Retire({ settings }) {
                 <div class="muted" style="font-size:var(--fs-sm); margin-top:4px">${t(locale, 'retire.sensCaption')}</div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px">
                     ${result.sensitivity.map((pt) => html`<span style="display:inline-block; padding:2px 10px; border-radius:999px; font-size:var(--fs-sm); background:var(--chart-track); white-space:nowrap" title=${full(pt.required_monthly)}>
-                        ${(pt.invest_return * 100).toFixed(0)}%: ${cc(pt.required_monthly)}${t(locale, 'retire.perMonth')}
+                        ${formatFixed(pt.invest_return * 100, locale, 0)}%: ${cc(pt.required_monthly)}${t(locale, 'retire.perMonth')}
                     </span>`)}
                 </div>
             </div>
             <div class="card">
-                <div style="display:flex; justify-content:space-between; font-size:var(--fs-sm)"><span>${t(locale, 'retire.onTrack')}</span><span class="num">${(ratio * 100).toFixed(0)}%</span></div>
+                <div style="display:flex; justify-content:space-between; font-size:var(--fs-sm)"><span>${t(locale, 'retire.onTrack')}</span><span class="num">${formatFixed(ratio * 100, locale, 0)}%</span></div>
                 <div style="height:10px; border-radius:999px; background:var(--chart-track); overflow:hidden; margin-top:4px"><div style="height:100%; width:${(ratio * 100).toFixed(1)}%; background:${result.funded_ratio >= 1 ? 'var(--success)' : 'var(--chart-blue)'}"></div></div>
             </div>
         </div>`}

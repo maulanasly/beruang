@@ -2,7 +2,7 @@ import { html, useState } from '../vendor/preact-htm-signals.js';
 import { useChartWidth } from '../chartWidth.js';
 import { t } from '../i18n.js';
 import { fetchPriceHistory } from '../api.js';
-import { formatPercent } from '../utils.js';
+import { formatPercent, errorMessage } from '../utils.js';
 
 const PERIODS = ['1mo', '3mo', '6mo', '1y', '5y'];
 
@@ -27,7 +27,7 @@ export function PriceHistory({ symbol, settings }) {
             setPoints(data.points || []); setName(data.name || sym);
             setYield(data.dividend_yield ?? null); setLoaded(true);
             setStale(data.delayed ? t(locale, 'market.delayedAsOf', { date: data.as_of }) : '');
-        } catch (e) { setError(e.message); setPoints([]); setLoaded(false); }
+        } catch (e) { setError(errorMessage(e, settings.locale)); setPoints([]); setLoaded(false); }
         finally { setLoading(false); }
     }
 

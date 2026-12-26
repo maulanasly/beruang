@@ -1,6 +1,7 @@
 import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { bondComparison } from '../api.js';
-import { formatCurrency, formatCompactCurrency, formatPercent } from '../utils.js';
+import { formatCurrency, formatCompactCurrency, formatPercent, errorMessage, formatFixed } from '../utils.js';
+import { fieldError } from '../validate.js';
 import { t } from '../i18n.js';
 import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink } from '../share.js';
@@ -22,6 +23,15 @@ const FIELDS = [
 const RATE_FIELDS = ['coupon_annual', 'tax_rate'];
 // Screen-side caps mirroring the backend bounds (coupon 0-30, tax 0-100).
 const RATE_MAX = { coupon_annual: '30', tax_rate: '100' };
+
+// Mirrors src/calc/bonds.rs bounds (coupon and tax on screen are percent).
+const RULES = [
+    { key: 'nominal', label: 'bonds.nominal', min: 1000000 },
+    { key: 'coupon_annual', label: 'bonds.coupon', min: 0, max: 30 },
+    { key: 'tenor_months', label: 'bonds.tenor', min: 1, max: 360, int: true },
+    { key: 'price_pct', label: 'bonds.price', min: 50, max: 150 },
+    { key: 'tax_rate', label: 'bonds.tax', min: 0, max: 100 },
+];
 
 const DEFAULTS = {
     nominal: 10000000, coupon_annual: 6.9,
@@ -48,6 +58,10 @@ export function Bonds({ settings }) {
 
     async function onCompare(inputsOverride) {
         const inputs = { ...DEFAULTS, ...(inputsOverride || form) };
+        // Show shared inputs even when they fail validation.
+        if (inputsOverride) setForm({ ...inputs });
+        const invalid = fieldError(inputs, RULES, locale);
+        if (invalid) { setError(invalid); return; }
         setLoading(true); setError('');
         try {
             const payload = Object.fromEntries(
@@ -56,22 +70,12 @@ export function Bonds({ settings }) {
                     RATE_FIELDS.includes(key) ? Number(inputs[key]) / 100 : Number(inputs[key]),
                 ]),
             );
-            if (!(Number(inputs.coupon_annual) >= 0 && Number(inputs.coupon_annual) <= 30)) {
-                throw new Error(t(locale, 'error.validationFailed'));
-            }
-            if (!(Number(inputs.tax_rate) >= 0 && Number(inputs.tax_rate) <= 100)) {
-                throw new Error(t(locale, 'error.validationFailed'));
-            }
-            if (FIELDS.some(([key]) => !Number.isFinite(payload[key]) || payload[key] < 0)) {
-                throw new Error(t(locale, 'error.validationFailed'));
-            }
             const data = await bondComparison(payload);
             data.calculatedAt = new Date().toISOString();
             setResult(data);
             setCalculatedInputs(JSON.stringify(inputs));
-            if (inputsOverride) setForm({ ...inputs });
             requestAnimationFrame(() => { document.querySelector('[data-results]')?.scrollIntoView(); document.getElementById('results-heading')?.focus({ preventScroll: true }); });
-        } catch (e) { setError(e.detail ? JSON.stringify(e.detail) : e.message); }
+        } catch (e) { setError(errorMessage(e, locale)); }
         finally { setLoading(false); }
     }
 
@@ -79,6 +83,8 @@ export function Bonds({ settings }) {
     const full = (value) => formatCurrency(value, locale, currency);
     const stale = !!result && calculatedInputs !== JSON.stringify(form);
     const gain = result ? result.capital_gain : 0;
+    // Negative net YTM (e.g. bought far above par) is a loss, not a green verdict.
+    const ytmTone = result && result.ytm_net_annual < 0 ? 'var(--danger)' : 'var(--success)';
 
     return html`<div>
         <${Crumbs} locale=${locale} currentKey="nav.bonds" />
@@ -102,14 +108,14 @@ export function Bonds({ settings }) {
         ${result && html`<div data-results class="results-anchor" aria-labelledby="results-heading">
             <h2 id="results-heading" class="results-heading" tabindex="-1">${t(locale, 'results.title')}</h2>
             <${ResultStatus} locale=${locale} stale=${stale} />
-            <div class="card" style="border-left:4px solid var(--success)">
-                <div class="amount" style="font-size:var(--fs-lg); color:var(--success)">${t(locale, 'bonds.verdict', { monthly: full(result.monthly_coupon_net), ytm: (result.ytm_net_annual * 100).toFixed(2) })}</div>
+            <div class="card" style=${`border-left:4px solid ${ytmTone}`}>
+                <div class="amount" style=${`font-size:var(--fs-lg); color:${ytmTone}`}>${t(locale, 'bonds.verdict', { monthly: full(result.monthly_coupon_net), ytm: formatFixed(result.ytm_net_annual * 100, locale, 2) })}</div>
                 <div class="muted" style="font-size:var(--fs-sm); margin-top:4px">${t(locale, 'bonds.method')}</div>
             </div>
             <div class="summary-cards">
                 <div class="card"><div class="smallcaps">${t(locale, 'bonds.couponNet')}</div><div class="amount" title=${full(result.monthly_coupon_net)}>${cc(result.monthly_coupon_net)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'bonds.totalCoupons')}</div><div class="amount" title=${full(result.total_coupon_net)} style="font-size:var(--fs-md)">${cc(result.total_coupon_net)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'bonds.capitalGain')}</div><div class="amount" title=${full(gain)} style="font-size:var(--fs-md); color:${gain >= 0 ? 'var(--success)' : 'var(--danger)'}">${gain >= 0 ? '▲ ' : '▼ '}${cc(gain)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, gain >= 0 ? 'bonds.capitalGainUp' : 'bonds.capitalLoss')}</div><div class="amount" title=${full(Math.abs(gain))} style="font-size:var(--fs-md); color:${gain >= 0 ? 'var(--success)' : 'var(--danger)'}">${gain >= 0 ? '▲ ' : '▼ '}${cc(Math.abs(gain))}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'bonds.ytmNet')}</div><div class="amount" style="font-size:var(--fs-md)">${formatPercent(result.ytm_net_annual, locale)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'bonds.ytmGross')}</div><div class="amount" style="font-size:var(--fs-md)">${formatPercent(result.ytm_gross_annual, locale)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'bonds.totalReceived')}</div><div class="amount" title=${full(result.total_net_received)} style="font-size:var(--fs-md)">${cc(result.total_net_received)}</div></div>

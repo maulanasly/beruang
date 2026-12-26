@@ -2,6 +2,7 @@ import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { loadLedgers, saveLedgers, saveEntries, SAMPLE_MF } from '../store.js';
 import { calculateReturns } from '../api.js';
 import { t } from '../i18n.js';
+import { errorMessage } from '../utils.js';
 import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink, normalizeLedgerEntries, calcSnapshot } from '../share.js';
 import { LedgerTable, SummaryCards } from './AssetForm.js';
@@ -101,7 +102,7 @@ export function MutualFunds({ settings }) {
                 document.querySelector('[data-results]')?.scrollIntoView();
                 document.getElementById('results-heading')?.focus({ preventScroll: true });
             });
-        }catch(e){ setError(e.detail ? JSON.stringify(e.detail) : e.message); }
+        }catch(e){ setError(errorMessage(e, settings.locale)); }
         finally{ setLoading(false); }
     }
 
