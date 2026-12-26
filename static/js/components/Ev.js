@@ -230,7 +230,7 @@ export function Ev({ settings }) {
 
     return html`<div>
         <${Crumbs} locale=${locale} currentKey="nav.ev" />
-        <div class="page-head"><h1>${t(locale, 'home.evTitle')}</h1><p class="muted">${t(locale, 'ev.subtitle')}</p></div>
+        <div class="page-head"><h1>${t(locale, 'nav.ev')}</h1><p class="muted">${t(locale, 'ev.subtitle')}</p></div>
         <${HowTo} locale=${locale} startOpen=${!result} steps=${[t(locale,'howto.ev1'), t(locale,'howto.ev2'), t(locale,'howto.ev3')]} />
         <div class="card">
             <div class="smallcaps">${t(locale, 'ev.groupShared')}</div>

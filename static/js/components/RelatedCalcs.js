@@ -1,6 +1,6 @@
 import { html } from '../vendor/preact-htm-signals.js';
 import { t } from '../i18n.js';
-import { navigate } from '../router.js';
+import { followLink, localize } from '../router.js';
 
 // Next-step funnel: three neighbours per tool (the nav already lists every
 // calculator, so repeating all eight here was a card wall, not guidance).
@@ -33,15 +33,18 @@ export function RelatedCalcs({ current, settings }) {
     const locale = settings.locale;
     const links = LINKS[current] || [];
     if (!links.length) return html``;
-    const go = (e, path) => { e.preventDefault(); navigate(path); };
+    const go = (e, path) => followLink(e, path);
     // Plain rows, not nested cards: these are links, not content blocks.
     return html`<section class="related" aria-label=${t(locale, 'related.title')}>
         <h2 class="smallcaps related__title">${t(locale, 'related.title')}</h2>
         <div class="related__list">
-            ${links.map(l => html`<a class="related__row" href=${l.path} onClick=${e => go(e, l.path)}>
-                <span class="related__name">${t(locale, l.titleKey)}</span>
-                <span class="muted related__desc">${t(locale, l.descKey)}</span>
-            </a>`)}
+            ${links.map(l => {
+                const to = localize(l.path, locale);
+                return html`<a class="related__row" href=${to} onClick=${e => go(e, to)}>
+                    <span class="related__name">${t(locale, l.titleKey)}</span>
+                    <span class="muted related__desc">${t(locale, l.descKey)}</span>
+                </a>`;
+            })}
         </div>
         ${PORTFOLIO_FED.has(current) && html`<p class="related__portfolio"><a href="/portofolio" onClick=${e => go(e, '/portofolio')}>${t(locale, 'related.portfolioLink')}</a></p>`}
     </section>`;

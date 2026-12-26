@@ -1,7 +1,7 @@
 import { html, useState } from '../vendor/preact-htm-signals.js';
 import { t } from '../i18n.js';
 import { AmountInput } from './AmountInput.js';
-import { navigate } from '../router.js';
+import { followLink, localize } from '../router.js';
 import { loadGoals, saveGoals, GOALS_ASSETS } from '../store.js';
 import { formatCurrency } from '../utils.js';
 
@@ -13,7 +13,7 @@ const CALC_PATHS = {
 
 export function GoalsPanel({ settings, totalValue, monthlyAvg }) {
     const locale = settings.locale;
-    const go = (e, to) => { e.preventDefault(); navigate(to); };
+    const go = (e, to) => followLink(e, localize(to, settings.locale));
     const LABELS = { 'mutual-funds': t(locale, 'nav.mutualFunds'), stocks: t(locale, 'nav.stocks'), 'term-deposits': t(locale, 'nav.termDeposits') };
     const [goals, setGoals] = useState(loadGoals());
     const [editing, setEditing] = useState(false);

@@ -1,6 +1,6 @@
 import { html } from '../vendor/preact-htm-signals.js';
 import { t } from '../i18n.js';
-import { navigate } from '../router.js';
+import { followLink, localize } from '../router.js';
 import { SAMPLE_MF, SAMPLE_STOCKS, SAMPLE_TD } from '../store.js';
 import { buildShareUrl } from '../share.js';
 import { HeroCalc } from './HeroCalc.js';
@@ -100,30 +100,26 @@ const FAQS = [
 // The whole row opens the worked example (stretched link); "Start blank"
 // is the one quiet secondary path. Nine filled pills flattened hierarchy.
 function calcRow(item, go, goUrl, locale) {
-    const url = buildShareUrl(item.route, item.sample());
+    // Both links point at the page in the current UI language.
+    const share = new URL(buildShareUrl(item.route, item.sample()));
+    const url = share.origin + localize(share.pathname + share.search, locale);
+    const blank = localize(item.path, locale);
     return html`<div class="calc-index__row">
         <span class="calc-index__icon"><${CaseIcon} kind=${item.route} /></span>
         <div class="calc-index__body">
             <h3 class="calc-index__title"><a class="calc-index__link" href=${url} onClick=${e => goUrl(e, url)}>${t(locale, item.titleKey)}<span class="visually-hidden">: ${t(locale, 'home.cardOpenSample')}</span></a></h3>
             <span class="muted calc-index__desc">${t(locale, item.descKey)}</span>
         </div>
-        <a class="calc-index__blank" href=${item.path} onClick=${e => go(e, item.path)}>${t(locale, 'home.cardOpenBlank')}<span class="visually-hidden">: ${t(locale, item.titleKey)}</span></a>
+        <a class="calc-index__blank" href=${blank} onClick=${e => go(e, blank)}>${t(locale, 'home.cardOpenBlank')}<span class="visually-hidden">: ${t(locale, item.titleKey)}</span></a>
     </div>`;
 }
 
 export function Landing({ settings }) {
     const locale = settings.locale;
-    const letBrowserHandle = (e) => e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
-    const go = (e, path) => {
-        if (letBrowserHandle(e)) return;
-        e.preventDefault();
-        navigate(path);
-    };
+    const go = (e, path) => followLink(e, path);
     const goUrl = (e, url) => {
-        if (letBrowserHandle(e)) return;
-        e.preventDefault();
         const u = new URL(url, window.location.origin);
-        navigate(u.pathname + u.search);
+        followLink(e, u.pathname + u.search);
     };
     // Design read: calm ledger language, ENERGY 1 / RHYTHM 1 / MOTION 1.
     // One focal point: a single navy masthead holding both the question and

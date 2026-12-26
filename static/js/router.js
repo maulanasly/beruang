@@ -50,6 +50,50 @@ export const canonicalPath = {
     retire: '/kalkulator/dana-pensiun',
 };
 
+// English alias per calculator. Each language version is its own canonical
+// page (hreflang pairs them); the URL follows the UI language.
+export const englishPath = {
+    'mutual-funds': '/calculators/mutual-funds',
+    stocks: '/calculators/stocks',
+    'term-deposits': '/calculators/term-deposits',
+    ev: '/calculators/ev',
+    'rent-buy': '/calculators/rent-vs-buy',
+    'flat-loan': '/calculators/flat-rate-loan',
+    bonds: '/calculators/government-bonds',
+    'debt-payoff': '/calculators/debt-payoff',
+    retire: '/calculators/retirement',
+};
+
+/** Language of the URL itself: 'en-US' / 'id-ID' for calculator pages, else null. */
+export function urlLocale(pathname = window.location.pathname) {
+    if (pathname.startsWith('/calculators/')) return 'en-US';
+    if (pathname.startsWith('/kalkulator/')) return 'id-ID';
+    return null;
+}
+
+/**
+ * The same page in the given UI language: "/kalkulator/saham?s=x" becomes
+ * "/calculators/stocks?s=x" in en-US. Pages without an English alias (home,
+ * portfolio) and unknown paths come back unchanged.
+ */
+export function localize(path, locale) {
+    const m = /^([^?#]*)(.*)$/.exec(path);
+    const route = routes[m[1].replace(/\/+$/, '') || '/'];
+    if (!route || !englishPath[route]) return path;
+    return (locale === 'en-US' ? englishPath[route] : canonicalPath[route]) + m[2];
+}
+
+/**
+ * Click handler for in-app links. Modified clicks (new tab, new window,
+ * download) and non-primary buttons stay with the browser.
+ */
+export function followLink(e, to) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false;
+    e.preventDefault();
+    navigate(to);
+    return true;
+}
+
 // One-time upgrade: old `#/path` links become real paths without reload.
 function upgradeLegacyHash() {
     const h = window.location.hash;
@@ -65,7 +109,8 @@ function cleanPath() {
 }
 
 export function getCurrentRoute() {
-    return routes[cleanPath()] || 'home';
+    // Unknown paths get a not-found page (the server answers them with 404).
+    return routes[cleanPath()] || 'not-found';
 }
 export function getRouteQuery() {
     return new URLSearchParams(window.location.search);

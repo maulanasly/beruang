@@ -220,7 +220,7 @@ details.card[open]>summary{margin-bottom:10px}
 @media(max-width:860px){.ledger-row__grid{grid-template-columns:1fr 1fr}.site-footer__nav{margin-left:0}}
 @media(max-width:560px){.site-footer__nav{grid-template-columns:1fr}}
 [data-theme="dark"]{color-scheme:dark;--paper:#14110e;--surface:#1f1b16;--ink:#f2ede3;--muted:#c1b8a8;--hairline:#38312a;--hairline-strong:#524639;--ledger:#ece4d4;--ledger-hover:#ffffff;--accent:#ff7a59;--accent-hover:#ff8a6a;--link:#abc4f6;--focus:#abc4f6;--success:#4ade80;--danger:#ff9494;--chart-blue:#6ea8ff;--chart-orange:#f5b342;--chart-green:#34d399;--chart-purple:#a78bfa;--chart-grid:#38312a;--chart-tick:#c1b8a8;--chart-track:#38312a;--chip-success-bg:rgba(74,222,128,.14);--chip-success-fg:#6ee7a8;--chip-danger-bg:rgba(248,113,113,.14);--chip-danger-fg:#fca5a5;--goals-track:#38312a;--goals-grad:linear-gradient(90deg,#6ea8ff,#a78bfa);--header-wash:rgba(20,17,14,.9);--hover-wash:rgba(236,228,212,.08);--shadow:0 12px 32px rgba(0,0,0,.5);--shadow-sm:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35)}
-[data-theme="dark"] button{color:#1c1917}
+[data-theme="dark"] button,[data-theme="dark"] .btn-link,[data-theme="dark"] .btn-link:hover{color:#1c1917}
 [data-theme="dark"] .btn-ghost,[data-theme="dark"] .nav-drop__btn,[data-theme="dark"] .theme-toggle,[data-theme="dark"] .settings-toggle{color:var(--ink)}
 [data-theme="dark"] .menu-toggle{color:var(--ink);background:transparent;border-color:transparent}
 [data-theme="dark"] .home-top{background:linear-gradient(135deg,#2b251c,#1f1b16);border:1px solid var(--hairline)}
@@ -250,3 +250,6 @@ details.card[open]>summary{margin-bottom:10px}
 .ev-panel .entry-grid{grid-template-columns:1fr 1fr}
 @media(max-width:860px){.ev-panels{grid-template-columns:1fr}}
 @media(max-width:560px){.ev-panel .entry-grid{grid-template-columns:1fr}}
+/* Not-found page: plain link list, wrapped in two columns when space allows. */
+.not-found__list{list-style:none;padding:0;margin:8px 0 0;columns:2 14rem;column-gap:24px}
+.not-found__list li{padding:4px 0}

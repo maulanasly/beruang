@@ -1,6 +1,6 @@
 import { html, useState } from '../vendor/preact-htm-signals.js';
 import { t } from '../i18n.js';
-import { navigate } from '../router.js';
+import { followLink, localize } from '../router.js';
 import { parseLedgerJson, download } from '../ledgerIo.js';
 import {
     loadLedgers, loadSettings, loadGoals,
@@ -63,7 +63,7 @@ function checkAssetRows(asset, value) {
 
 export function PortfolioIo({ settings }) {
     const locale = settings?.locale || 'en-US';
-    const go = (e, to) => { e.preventDefault(); navigate(to); };
+    const go = (e, to) => followLink(e, localize(to, settings.locale));
     const [text, setText] = useState('');
     const [fileMeta, setFileMeta] = useState('');
     const [pending, setPending] = useState(null);
