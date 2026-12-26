@@ -51,12 +51,11 @@ const GROUPS = [
                 route: 'ev', path: '/kalkulator/mobil-listrik', titleKey: 'home.evTitle', descKey: 'home.evDesc',
                 sample: () => ({
                     inputs: {
-                        price_ice: 250000000, price_ev: 300000000, km_per_month: 1500,
-                        fuel_price_per_liter: 10000, fuel_km_per_liter: 12,
-                        electricity_price_per_kwh: 1444, ev_kwh_per_100km: 15,
-                        service_ice_per_month: 500000, service_ev_per_month: 200000,
-                        tax_ice_per_year: 4000000, tax_ev_per_year: 500000,
-                        five_year_fee_ice: 300000, five_year_fee_ev: 300000,
+                        km_per_month: 1500, province: 'dki', pkb_rate_pct: 2, opsen_pct: 66,
+                        price_ice: 250000000, body_ice: 'minibus', fuel_price_per_liter: 10000, fuel_km_per_liter: 12,
+                        service_ice_per_month: 500000, five_year_fee_ice: 300000, njkb_ice: '', tax_ice_per_year: '',
+                        price_ev: 300000000, body_ev: 'minibus', battery_kwh: 50, electricity_price_per_kwh: 1444, ev_kwh_per_100km: 15,
+                        service_ev_per_month: 200000, five_year_fee_ev: 300000, ev_pkb_discount_pct: 0, njkb_ev: '', tax_ev_per_year: '',
                     },
                 }),
             },
