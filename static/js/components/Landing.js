@@ -64,9 +64,10 @@ const GROUPS = [
                 sample: () => ({
                     inputs: {
                         house_price: 800000000, down_payment: 160000000, dp_mode: 'amount', dp_percent: 20,
-                        mortgage_rate_annual: 7, tenor_years: 20, rent_per_month: 3000000, other_buy_costs_per_month: 500000,
+                        mortgage_rate_annual: 5, fixed_years: 3, rate_steps: [], floating_rate_annual: 11, new_home_vat: '',
+                        tenor_years: 20, rent_per_month: 3000000, other_buy_costs_per_month: 500000,
                         home_appreciation_annual: 4, rent_growth_annual: 3, other_growth_annual: 3, invest_return_annual: 8,
-                        closing_costs: 0, selling_cost_rate: 5, wait_years: 0, gross_monthly_income: 0, rates_pct: 1,
+                        closing_costs: '', selling_cost_rate: 5, wait_years: 0, gross_monthly_income: 0, rates_pct: 1,
                     },
                 }),
             },

@@ -1310,6 +1310,10 @@ async fn retirement_comparison_matches_model() {
     assert!(body["target_fund"].as_f64().unwrap() > 6_000_000_000.0);
     assert!(body["required_monthly"].as_f64().unwrap() > 10_000_000.0);
     assert!(body["funded_ratio"].as_f64().unwrap() < 1.0);
+    assert_eq!(body["on_track"], false);
+    assert!(body["additional_monthly"].as_f64().unwrap() > 8_000_000.0);
+    assert!(body["required_lasts_months"].is_null());
+    assert!(body["current_lasts_months"].as_u64().unwrap() < 120);
     assert_eq!(body["sensitivity"].as_array().unwrap().len(), 5);
     let schedule = body["schedule"].as_array().unwrap();
     assert_eq!(schedule.len(), 21);
