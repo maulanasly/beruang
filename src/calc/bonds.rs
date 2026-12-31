@@ -35,8 +35,10 @@ pub struct BondMonthPoint {
 }
 
 /// Net economics of holding the bond to maturity: monthly coupons after
-/// the final coupon tax, the capital gain/loss from buying off par, and
-/// the yield to maturity solved from the actual cash paid.
+/// the final tax, the capital gain/loss from buying off par, and the yield
+/// to maturity solved from the actual cash paid. `tax_rate` also applies to
+/// a discount: face value above the purchase price is taxed as bond
+/// interest at maturity (PP 91/2021). A premium earns no tax back.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct BondComparison {
     pub nominal: f64,
@@ -46,9 +48,14 @@ pub struct BondComparison {
     pub monthly_coupon_net: f64,
     pub total_coupon_gross: f64,
     pub total_coupon_net: f64,
+    /// Before tax; negative when bought above par.
     pub capital_gain: f64,
+    pub discount_tax: f64,
     pub total_net_received: f64,
     pub total_net_profit: f64,
+    /// `*_nominal` is monthly × 12, how coupons are quoted; `*_annual`
+    /// compounds, as if every coupon were reinvested at the same yield.
+    pub ytm_gross_nominal: f64,
     pub ytm_gross_annual: f64,
     pub ytm_net_nominal: f64,
     pub ytm_net_annual: f64,
@@ -65,7 +72,7 @@ fn require_amount(value: f64, field: &str) -> Result<f64, CalcError> {
 }
 
 /// Monthly yield to maturity: the root of
-/// `price = Σ C/(1+r)^t + N/(1+r)^n`. Present value strictly decreases in
+/// `price = Σ C/(1+r)^t + N/(1+r)^n`, `N` being the cash paid back. Present value strictly decreases in
 /// `r`, so bisection converges on a guarded bracket (negative side covers
 /// deep-premium paper; the doubling top covers distressed discounts).
 pub fn bond_monthly_ytm(price_paid: f64, coupon: f64, nominal: f64, months: u32) -> f64 {
@@ -116,10 +123,8 @@ pub fn bond_comparison(input: &BondInput) -> Result<BondComparison, CalcError> {
     let price_pct = require_amount(input.price_pct, "price_pct")?;
     let tax = require_amount(input.tax_rate, "tax_rate")?;
 
-    if nominal < 1_000_000.0 {
-        return Err(CalcError::validation(
-            "nominal must be at least 1,000,000 (SBN retail minimum).",
-        ));
+    if nominal <= 0.0 {
+        return Err(CalcError::validation("nominal must be greater than zero."));
     }
     if coupon > 0.30 {
         return Err(CalcError::validation(
@@ -150,10 +155,12 @@ pub fn bond_comparison(input: &BondInput) -> Result<BondComparison, CalcError> {
     let total_gross = monthly_gross * months as f64;
     let total_net = monthly_net * months as f64;
     let capital_gain = nominal - purchase_cost;
-    let total_received = total_net + nominal;
+    let discount_tax = capital_gain.max(0.0) * tax;
+    let redeemed = nominal - discount_tax;
+    let total_received = total_net + redeemed;
     let total_profit = total_received - purchase_cost;
 
-    let r_net = bond_monthly_ytm(purchase_cost, monthly_net, nominal, months);
+    let r_net = bond_monthly_ytm(purchase_cost, monthly_net, redeemed, months);
     let r_gross = bond_monthly_ytm(purchase_cost, monthly_gross, nominal, months);
 
     let mut schedule = Vec::with_capacity(months as usize);
@@ -177,8 +184,10 @@ pub fn bond_comparison(input: &BondInput) -> Result<BondComparison, CalcError> {
         total_coupon_gross: total_gross,
         total_coupon_net: total_net,
         capital_gain,
+        discount_tax,
         total_net_received: total_received,
         total_net_profit: total_profit,
+        ytm_gross_nominal: r_gross * 12.0,
         ytm_gross_annual: (1.0 + r_gross).powf(12.0) - 1.0,
         ytm_net_nominal: r_net * 12.0,
         ytm_net_annual: (1.0 + r_net).powf(12.0) - 1.0,
@@ -239,8 +248,14 @@ mod tests {
         let pv: f64 = (1..=36)
             .map(|t| lo.monthly_coupon_net / (1.0 + lo.ytm_net_nominal / 12.0).powi(t))
             .sum::<f64>()
-            + 10_000_000.0 / (1.0 + lo.ytm_net_nominal / 12.0).powi(36);
+            + (10_000_000.0 - lo.discount_tax) / (1.0 + lo.ytm_net_nominal / 12.0).powi(36);
         assert!((pv - lo.purchase_cost).abs() < 1.0);
+        // The 500k discount is taxed at 10%; a premium is not.
+        assert!((lo.discount_tax - 50_000.0).abs() < 1e-6);
+        assert!((lo.total_net_profit - (lo.total_coupon_net + 450_000.0)).abs() < 1e-3);
+        assert_eq!(hi.discount_tax, 0.0);
+        assert_eq!(par.discount_tax, 0.0);
+        assert!((par.ytm_gross_nominal - 0.069).abs() < 1e-9);
     }
 
     #[test]
@@ -271,7 +286,7 @@ mod tests {
     #[test]
     fn rejects_bad_input() {
         let mut input = typical();
-        input.nominal = 999_999.0;
+        input.nominal = 0.0;
         assert!(bond_comparison(&input).is_err());
         input = typical();
         input.nominal = -1.0;

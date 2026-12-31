@@ -1129,6 +1129,8 @@ async fn bonds_comparison_matches_model() {
     assert_eq!(body["purchase_cost"].as_f64().unwrap(), 10_000_000.0);
     // 10M x 6.9% / 12 x 0.9 net, to the rupiah.
     assert_eq!(body["monthly_coupon_net"].as_f64().unwrap(), 51_750.0);
+    assert!((body["ytm_net_nominal"].as_f64().unwrap() - 0.0621).abs() < 1e-9);
+    assert_eq!(body["discount_tax"].as_f64().unwrap(), 0.0);
     // Net YTM lands just above the 6.21% nominal (compounding).
     let ytm = body["ytm_net_annual"].as_f64().unwrap();
     assert!((0.06..0.07).contains(&ytm), "{ytm}");
@@ -1141,7 +1143,7 @@ async fn bonds_comparison_matches_model() {
         body["total_coupon_net"].as_f64().unwrap().round()
     );
 
-    let bad = r#"{"nominal": 500000, "coupon_annual": 0.069, "tenor_months": 36}"#;
+    let bad = r#"{"nominal": 0, "coupon_annual": 0.069, "tenor_months": 36}"#;
     let response = app
         .oneshot(
             Request::builder()
