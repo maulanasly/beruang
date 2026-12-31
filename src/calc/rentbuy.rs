@@ -24,6 +24,119 @@ fn default_selling_rate() -> f64 {
     0.05
 }
 
+/// Whose typical closing costs to estimate.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ClosingRegion {
+    /// Indonesia, amounts in rupiah.
+    Id,
+    /// United States, amounts in dollars.
+    Us,
+}
+
+/// BPHTB (buyer's transfer tax): 5% above the tax-free amount. Rp80M is the
+/// statutory minimum (UU 1/2022) and what most cities use; Jakarta grants
+/// Rp250M on a first purchase.
+const BPHTB_RATE: f64 = 0.05;
+const BPHTB_FREE: f64 = 80_000_000.0;
+/// Notary/PPAT deeds and title transfer, share of price.
+const NOTARY_RATE: f64 = 0.01;
+/// Bank provision (1%) plus admin, appraisal and insurance (~1%), share of loan.
+const BANK_FEE_RATE: f64 = 0.02;
+/// Typical US buyer closing costs, share of price.
+const US_CLOSING_RATE: f64 = 0.03;
+
+/// PPN on a new home from a developer (rupiah prices, before PPN).
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum NewHomeVat {
+    /// The buyer pays all of it.
+    Full,
+    /// PPN DTP: the government pays it on the first Rp2B of homes priced up
+    /// to Rp5B (PMK 90/2025; extension to 2027 announced).
+    Relief,
+}
+
+/// Effective PPN: 12% on 11/12 of the price (PMK 131/2024).
+const VAT_RATE: f64 = 0.11;
+/// Luxury homes pay 12% on the full price (their PPnBM is not modeled).
+const VAT_LUXURY_RATE: f64 = 0.12;
+const VAT_LUXURY_PRICE: f64 = 30_000_000_000.0;
+const VAT_RELIEF_PORTION: f64 = 2_000_000_000.0;
+const VAT_RELIEF_MAX_PRICE: f64 = 5_000_000_000.0;
+
+/// (paid by the buyer, borne by the government)
+fn vat(kind: Option<NewHomeVat>, price: f64) -> (f64, f64) {
+    let Some(kind) = kind else { return (0.0, 0.0) };
+    let rate = if price >= VAT_LUXURY_PRICE {
+        VAT_LUXURY_RATE
+    } else {
+        VAT_RATE
+    };
+    let borne = if kind == NewHomeVat::Relief && price <= VAT_RELIEF_MAX_PRICE {
+        rate * price.min(VAT_RELIEF_PORTION)
+    } else {
+        0.0
+    };
+    (rate * price - borne, borne)
+}
+
+/// The mortgage rate from the start of `from_year` (1-based) onwards.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+pub struct RateStep {
+    pub from_year: u32,
+    pub rate_annual: f64,
+}
+
+/// Parts of the Indonesian closing-cost estimate.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct ClosingBreakdown {
+    pub transfer_tax: f64,
+    pub notary: f64,
+    pub bank: f64,
+}
+
+/// One-off purchase costs: a given amount, or an estimate that follows the
+/// price and loan (so a delayed, dearer purchase also costs more to close).
+#[derive(Debug, Clone, Copy)]
+enum Closing {
+    Amount(f64),
+    Estimate(ClosingRegion),
+}
+
+impl Closing {
+    /// Part that does not depend on the loan.
+    fn on_price(self, price: f64) -> f64 {
+        match self {
+            Closing::Amount(a) => a,
+            Closing::Estimate(ClosingRegion::Id) => {
+                BPHTB_RATE * (price - BPHTB_FREE).max(0.0) + NOTARY_RATE * price
+            }
+            Closing::Estimate(ClosingRegion::Us) => US_CLOSING_RATE * price,
+        }
+    }
+
+    /// Share of the loan charged on top.
+    fn loan_rate(self) -> f64 {
+        match self {
+            Closing::Estimate(ClosingRegion::Id) => BANK_FEE_RATE,
+            _ => 0.0,
+        }
+    }
+
+    fn total(self, price: f64, loan: f64) -> f64 {
+        self.on_price(price) + self.loan_rate() * loan
+    }
+
+    fn breakdown(self, price: f64, loan: f64) -> Option<ClosingBreakdown> {
+        matches!(self, Closing::Estimate(ClosingRegion::Id)).then(|| ClosingBreakdown {
+            transfer_tax: BPHTB_RATE * (price - BPHTB_FREE).max(0.0),
+            notary: NOTARY_RATE * price,
+            bank: BANK_FEE_RATE * loan,
+        })
+    }
+}
+
 /// Inputs for the rent-vs-buy comparison. The first six fields drive the
 /// flat first-month cash view (unchanged semantics); the `#[serde(default)]`
 /// growth/wealth fields drive the net-worth simulation, so payloads and
@@ -48,6 +161,17 @@ pub struct RentBuyInput {
     pub invest_return_annual: f64,
     #[serde(default = "default_closing")]
     pub closing_costs: f64,
+    /// When set, `closing_costs` is ignored and estimated instead.
+    #[serde(default)]
+    pub closing_cost_estimate: Option<ClosingRegion>,
+    /// PPN added on top of the closing costs; absent for existing homes.
+    #[serde(default)]
+    pub new_home_vat: Option<NewHomeVat>,
+    /// Rates that replace `mortgage_rate_annual` later on (stepped offers,
+    /// then floating), by ascending `from_year`. The balance is re-amortized
+    /// at each step; steps beyond the tenor are ignored.
+    #[serde(default)]
+    pub rate_steps: Vec<RateStep>,
     #[serde(default = "default_selling_rate")]
     pub selling_cost_rate: f64,
     /// Whole years to wait before buying (0 = buy now, feature off).
@@ -59,7 +183,8 @@ pub struct RentBuyInput {
 }
 
 /// One point of the yearly series backing both charts (`year` 0..=tenor).
-/// `cum_buy`/`cum_rent` are the flat first-month cash series (plus closing
+/// `cum_buy`/`cum_rent` are the cash series: actual installments, with rent
+/// and other costs held at first-month prices (plus down payment and closing
 /// costs on the buy side); the net-worth fields compound growth, investing
 /// surpluses, and amortization.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -90,16 +215,37 @@ pub struct TemporaryLead {
     pub to_year: u32,
 }
 
+/// First month at a changed mortgage rate, at that month's prices.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct RatePeriod {
+    pub from_year: u32,
+    pub rate_annual: f64,
+    pub installment: f64,
+    pub monthly_buy: f64,
+    pub monthly_rent: f64,
+    /// Installment ÷ today's income (`None` when income is 0/absent).
+    pub installment_share: Option<f64>,
+}
+
 /// Cash-basis comparison plus the net-worth layer. The original cash fields
 /// keep their exact meaning (first-month figures, flat series) so old
 /// clients and tests are unaffected; wealth effects live in the new fields.
 /// `break_even_months` is `None` when buying never wins back its upfront
-/// cash (down payment + closing costs) on monthly cash flow; it can exceed
-/// the tenor when the monthly saving is tiny.
+/// cash (down payment + closing costs) on monthly cash flow. With one rate it
+/// can exceed the tenor when the monthly saving is tiny; with a
+/// changing rate it is `None` unless reached, and kept, within the tenor.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct RentBuyComparison {
-    /// Down payment plus closing costs.
+    /// Down payment plus closing costs plus PPN.
     pub upfront_buy: f64,
+    /// Closing costs used, given or estimated.
+    pub closing_costs: f64,
+    pub closing_breakdown: Option<ClosingBreakdown>,
+    /// PPN paid by the buyer, and the part borne by the government.
+    pub vat_due: f64,
+    pub vat_borne: f64,
+    /// One entry per later rate; empty when one rate applies throughout.
+    pub rate_periods: Vec<RatePeriod>,
     pub monthly_buy: f64,
     pub monthly_rent: f64,
     pub monthly_saving: f64,
@@ -172,8 +318,39 @@ fn monthly_factor(annual: f64) -> f64 {
     (1.0 + annual).powf(1.0 / 12.0) - 1.0
 }
 
+/// One loan month: what is paid, the interest in it, and what is still owed.
+struct LoanMonth {
+    payment: f64,
+    interest: f64,
+    balance: f64,
+}
+
+/// Month-by-month loan. At each rate step the remaining balance is
+/// re-amortized over the remaining months at the new rate.
+fn amortize(p: &Resolved, principal: f64) -> Vec<LoanMonth> {
+    let months = p.years * 12;
+    let mut rate = p.rate;
+    let mut payment = monthly_payment(principal, rate, months);
+    let mut balance = principal;
+    (1..=months)
+        .map(|m| {
+            if let Some(step) = p.steps.iter().find(|s| (s.from_year - 1) * 12 + 1 == m) {
+                rate = step.rate_annual;
+                payment = monthly_payment(balance, rate, months + 1 - m);
+            }
+            let interest = balance * rate / 12.0;
+            balance = (balance + interest - payment).max(0.0);
+            LoanMonth {
+                payment,
+                interest,
+                balance,
+            }
+        })
+        .collect()
+}
+
 /// Validated, simulation-ready parameters.
-struct Resolved {
+struct Resolved<'a> {
     price: f64,
     dp: f64,
     rate: f64,
@@ -184,8 +361,22 @@ struct Resolved {
     rent_g: f64,
     other_g: f64,
     invest: f64,
-    closing: f64,
+    closing: Closing,
     sell: f64,
+    vat: Option<NewHomeVat>,
+    /// Ascending, all within the tenor.
+    steps: &'a [RateStep],
+}
+
+impl Resolved<'_> {
+    /// Closing costs plus PPN for a purchase at `price` with `loan`.
+    fn purchase_costs(&self, price: f64, loan: f64) -> f64 {
+        self.closing.total(price, loan) + vat(self.vat, price).0
+    }
+
+    fn upfront(&self) -> f64 {
+        self.dp + self.purchase_costs(self.price, self.price - self.dp)
+    }
 }
 
 /// Dynamic month-loop state captured at each yearly snapshot.
@@ -220,35 +411,32 @@ fn snapshot(p: &Resolved, s: &YearState) -> RentBuyYearPoint {
 fn simulate(p: &Resolved) -> (Vec<RentBuyYearPoint>, f64) {
     let months = p.years * 12;
     let principal = p.price - p.dp;
-    let r = p.rate / 12.0;
-    let pmt = monthly_payment(principal, p.rate, months);
+    let loan = amortize(p, principal);
     let rent_f = monthly_factor(p.rent_g);
     let other_f = monthly_factor(p.other_g);
     let inv_f = monthly_factor(p.invest);
 
     let mut schedule = Vec::with_capacity(p.years as usize + 1);
-    let mut balance = principal;
-    let mut renter_pf = p.dp + p.closing;
+    let mut renter_pf = p.upfront();
     let mut buyer_pf = 0.0;
     let mut total_interest = 0.0;
-    // Flat cash series anchors (unchanged semantics, plus closing costs).
-    let flat_buy_m = pmt + p.other0;
+    let mut cum_buy = p.upfront();
     schedule.push(snapshot(
         p,
         &YearState {
             year: 0,
-            balance,
+            balance: principal,
             renter_pf,
             buyer_pf,
-            cum_buy: p.dp + p.closing,
+            cum_buy,
             cum_rent: 0.0,
         },
     ));
 
-    for m in 1..=months {
+    for (m, lm) in (1..=months).zip(&loan) {
         let grow = |monthly: f64| (1.0 + monthly).powf((m - 1) as f64);
         let rent_m = p.rent0 * grow(rent_f);
-        let buy_m = pmt + p.other0 * grow(other_f);
+        let buy_m = lm.payment + p.other0 * grow(other_f);
         if buy_m >= rent_m {
             renter_pf = renter_pf * (1.0 + inv_f) + (buy_m - rent_m);
             buyer_pf *= 1.0 + inv_f;
@@ -256,18 +444,17 @@ fn simulate(p: &Resolved) -> (Vec<RentBuyYearPoint>, f64) {
             buyer_pf = buyer_pf * (1.0 + inv_f) + (rent_m - buy_m);
             renter_pf *= 1.0 + inv_f;
         }
-        let interest_m = balance * r;
-        total_interest += interest_m;
-        balance = (balance + interest_m - pmt).max(0.0);
+        total_interest += lm.interest;
+        cum_buy += lm.payment + p.other0;
         if m % 12 == 0 {
             schedule.push(snapshot(
                 p,
                 &YearState {
                     year: m / 12,
-                    balance,
+                    balance: lm.balance,
                     renter_pf,
                     buyer_pf,
-                    cum_buy: p.dp + p.closing + flat_buy_m * m as f64,
+                    cum_buy,
                     cum_rent: p.rent0 * m as f64,
                 },
             ));
@@ -366,8 +553,8 @@ fn max_invest_return(p: &Resolved) -> Option<f64> {
 
 /// Buy-now-vs-wait: rent and invest for `w` years, then deploy the
 /// accumulated portfolio as the down payment (net of a fresh round of
-/// closing costs) on the appreciated house with a new same-rate,
-/// same-tenor loan. Returns end-horizon wealth for the waiter.
+/// closing costs) on the appreciated house with a new loan on the same
+/// terms (rate steps start over, same PPN rules). Returns end-horizon wealth for the waiter.
 ///
 /// Both sides get the same monthly budget, `max(rent, buy-now cost)`, which
 /// is what `simulate` gives the buy-now buyer. The waiter invests whatever
@@ -375,32 +562,34 @@ fn max_invest_return(p: &Resolved) -> Option<f64> {
 /// installment than buy-now is charged to the portfolio the same way.
 fn wait_net_worth(p: &Resolved, w: u32) -> f64 {
     let months_total = p.years * 12;
-    let pmt0 = monthly_payment(p.price - p.dp, p.rate, months_total);
+    let buy_now = amortize(p, p.price - p.dp);
     let rent_f = monthly_factor(p.rent_g);
     let other_f = monthly_factor(p.other_g);
     let inv_f = monthly_factor(p.invest);
     let rent_at = |m: u32| p.rent0 * (1.0 + rent_f).powf((m - 1) as f64);
     let other_at = |m: u32| p.other0 * (1.0 + other_f).powf((m - 1) as f64);
-    let budget_at = |m: u32| rent_at(m).max(pmt0 + other_at(m));
+    let budget_at = |m: u32| rent_at(m).max(buy_now[m as usize - 1].payment + other_at(m));
 
     // Phase 1: rent and invest the rest of the budget.
-    let mut pf = p.dp + p.closing;
+    let mut pf = p.upfront();
     let w_m = w * 12;
     for m in 1..=w_m {
         pf = pf * (1.0 + inv_f) + budget_at(m) - rent_at(m);
     }
     // Purchase at year w: cash beyond the full price stays invested.
     let price_w = p.price * (1.0 + p.apprec).powf(w as f64);
-    let dp_w = (pf - p.closing).clamp(0.0, price_w);
-    pf -= p.closing + dp_w;
-    let mut balance = price_w - dp_w;
-    let pmt_w = monthly_payment(balance, p.rate, months_total);
-    let r = p.rate / 12.0;
+    // Bank fees shrink as the down payment grows, hence the division.
+    let fee = p.closing.loan_rate();
+    let dp_w = ((pf - p.purchase_costs(price_w, price_w)) / (1.0 - fee)).clamp(0.0, price_w);
+    let loan_w = price_w - dp_w;
+    pf -= p.purchase_costs(price_w, loan_w) + dp_w;
+    let loan = amortize(p, loan_w);
 
     // Phase 2: own for the remaining months, same budget.
-    for m in (w_m + 1)..=months_total {
-        pf = pf * (1.0 + inv_f) + budget_at(m) - pmt_w - other_at(m);
-        balance = (balance + balance * r - pmt_w).max(0.0);
+    let mut balance = loan_w;
+    for (m, lm) in ((w_m + 1)..=months_total).zip(&loan) {
+        pf = pf * (1.0 + inv_f) + budget_at(m) - lm.payment - other_at(m);
+        balance = lm.balance;
     }
     let home_end = p.price * (1.0 + p.apprec).powf(p.years as f64);
     home_end * (1.0 - p.sell) - balance + pf
@@ -423,6 +612,39 @@ fn sensitivity(p: &Resolved) -> Vec<SensitivityPoint> {
         .collect()
 }
 
+/// First month from which cumulative buying cash stays at or below
+/// cumulative rent, on the same basis as the charted cash series.
+fn cash_payback(p: &Resolved) -> Option<u32> {
+    let mut gap = p.upfront();
+    let mut since = (gap <= 0.0).then_some(0);
+    for (m, lm) in (1u32..).zip(&amortize(p, p.price - p.dp)) {
+        gap += lm.payment + p.other0 - p.rent0;
+        since = if gap <= 0.0 { since.or(Some(m)) } else { None };
+    }
+    since
+}
+
+/// Monthly costs at the start of each later rate.
+fn rate_periods(p: &Resolved, income: f64) -> Vec<RatePeriod> {
+    let loan = amortize(p, p.price - p.dp);
+    p.steps
+        .iter()
+        .map(|step| {
+            let years = step.from_year - 1;
+            let installment = loan[years as usize * 12].payment;
+            let grown = |amount: f64, g: f64| amount * (1.0 + g).powf(years as f64);
+            RatePeriod {
+                from_year: step.from_year,
+                rate_annual: step.rate_annual,
+                installment,
+                monthly_buy: installment + grown(p.other0, p.other_g),
+                monthly_rent: grown(p.rent0, p.rent_g),
+                installment_share: (income > 0.0).then_some(installment / income),
+            }
+        })
+        .collect()
+}
+
 pub fn rent_buy_comparison(input: &RentBuyInput) -> Result<RentBuyComparison, CalcError> {
     let price = require_amount(input.house_price, "house_price")?;
     let dp = require_amount(input.down_payment, "down_payment")?;
@@ -434,7 +656,10 @@ pub fn rent_buy_comparison(input: &RentBuyInput) -> Result<RentBuyComparison, Ca
     let rent_g = require_rate(input.rent_growth_annual, "rent_growth_annual")?;
     let other_g = require_rate(input.other_growth_annual, "other_growth_annual")?;
     let invest = require_rate(input.invest_return_annual, "invest_return_annual")?;
-    let closing = require_amount(input.closing_costs, "closing_costs")?;
+    let closing = match input.closing_cost_estimate {
+        Some(region) => Closing::Estimate(region),
+        None => Closing::Amount(require_amount(input.closing_costs, "closing_costs")?),
+    };
     let sell = require_rate(input.selling_cost_rate, "selling_cost_rate")?;
     let wait = require_amount(input.wait_years, "wait_years")?;
     let income = require_amount(input.gross_monthly_income, "gross_monthly_income")?;
@@ -467,24 +692,28 @@ pub fn rent_buy_comparison(input: &RentBuyInput) -> Result<RentBuyComparison, Ca
             "wait_years must be less than tenor_years.",
         ));
     }
+    let mut previous = 1;
+    for step in &input.rate_steps {
+        require_rate(step.rate_annual, "rate_steps.rate_annual")?;
+        if step.from_year <= previous || step.from_year > 30 {
+            return Err(CalcError::validation(
+                "rate_steps.from_year must be ascending, between 2 and 30.",
+            ));
+        }
+        previous = step.from_year;
+    }
+    let steps: &[RateStep] = if dp < price {
+        let within = input.rate_steps.partition_point(|s| s.from_year <= years);
+        &input.rate_steps[..within]
+    } else {
+        &[] // no loan, no rates
+    };
     let months = years * 12;
     let principal = price - dp;
     let pmt = monthly_payment(principal, rate, months);
     // First-month cash figures (unchanged semantics).
     let monthly_buy = pmt + other;
     let monthly_saving = rent - monthly_buy;
-    let upfront = dp + closing;
-    // With nothing paid upfront there is nothing to pay back, but buying only
-    // "wins from day one" when it also costs no more per month; otherwise
-    // the renter is ahead from the first month and never falls behind.
-    let break_even_months = if monthly_saving > 0.0 && upfront > 0.0 {
-        Some((upfront / monthly_saving).ceil() as u32)
-    } else if upfront <= 0.0 && monthly_saving >= 0.0 {
-        Some(0)
-    } else {
-        None
-    };
-
     let p = Resolved {
         price,
         dp,
@@ -498,7 +727,23 @@ pub fn rent_buy_comparison(input: &RentBuyInput) -> Result<RentBuyComparison, Ca
         invest,
         closing,
         sell,
+        vat: input.new_home_vat,
+        steps,
     };
+    let upfront = p.upfront();
+    // With nothing paid upfront there is nothing to pay back, but buying only
+    // "wins from day one" when it also costs no more per month; otherwise
+    // the renter is ahead from the first month and never falls behind.
+    let break_even_months = if !steps.is_empty() {
+        cash_payback(&p)
+    } else if monthly_saving > 0.0 && upfront > 0.0 {
+        Some((upfront / monthly_saving).ceil() as u32)
+    } else if upfront <= 0.0 && monthly_saving >= 0.0 {
+        Some(0)
+    } else {
+        None
+    };
+
     let (schedule, total_interest) = simulate(&p);
     let nw_break_even = crossover_year(&schedule);
     let last = schedule.last().expect("schedule always has year 0");
@@ -507,11 +752,16 @@ pub fn rent_buy_comparison(input: &RentBuyInput) -> Result<RentBuyComparison, Ca
 
     Ok(RentBuyComparison {
         upfront_buy: upfront,
+        closing_costs: closing.total(price, principal),
+        closing_breakdown: closing.breakdown(price, principal),
+        vat_due: vat(p.vat, price).0,
+        vat_borne: vat(p.vat, price).1,
+        rate_periods: rate_periods(&p, income),
         monthly_buy,
         monthly_rent: rent,
         monthly_saving,
         break_even_months,
-        total_buy: dp + closing + monthly_buy * months as f64,
+        total_buy: last.cum_buy,
         total_rent: rent * months as f64,
         total_interest_paid: total_interest,
         end_buyer_net_worth: end_buyer,
@@ -532,7 +782,9 @@ pub fn rent_buy_comparison(input: &RentBuyInput) -> Result<RentBuyComparison, Ca
 
 #[cfg(test)]
 mod tests {
-    use super::{monthly_payment, rent_buy_comparison, RentBuyInput};
+    use super::{
+        monthly_payment, rent_buy_comparison, ClosingRegion, NewHomeVat, RateStep, RentBuyInput,
+    };
 
     fn typical() -> RentBuyInput {
         // Realistic Jakarta case: Rp800M house, 20% DP, 7% for 20 years,
@@ -551,6 +803,9 @@ mod tests {
             other_growth_annual: 0.03,
             invest_return_annual: 0.08,
             closing_costs: 0.0,
+            closing_cost_estimate: None,
+            new_home_vat: None,
+            rate_steps: vec![],
             selling_cost_rate: 0.05,
             wait_years: 0.0,
             gross_monthly_income: 0.0,
@@ -779,7 +1034,9 @@ mod tests {
             rent_g: input.rent_growth_annual,
             other_g: input.other_growth_annual,
             invest: input.invest_return_annual,
-            closing: input.closing_costs,
+            closing: super::Closing::Amount(input.closing_costs),
+            vat: None,
+            steps: &[],
             sell: input.selling_cost_rate,
         };
         assert!((super::wait_net_worth(&p, 0) - out.end_buyer_net_worth).abs() < 1.0);
@@ -892,6 +1149,182 @@ mod tests {
             .map(|s| s.appreciation)
             .collect();
         assert_eq!(rates, [0.0, 0.01, 0.02, 0.03]);
+    }
+
+    #[test]
+    fn closing_costs_are_estimated_from_price_and_loan() {
+        let mut input = typical();
+        input.closing_costs = 1.0; // ignored
+        input.closing_cost_estimate = Some(ClosingRegion::Id);
+        let out = rent_buy_comparison(&input).unwrap();
+        let b = out.closing_breakdown.unwrap();
+        assert!((b.transfer_tax - 36_000_000.0).abs() < 1e-3); // 5% of 720M
+        assert!((b.notary - 8_000_000.0).abs() < 1e-3);
+        assert!((b.bank - 12_800_000.0).abs() < 1e-3); // 2% of 640M
+        assert!((out.closing_costs - 56_800_000.0).abs() < 1e-3);
+        assert!((out.upfront_buy - 216_800_000.0).abs() < 1e-3);
+        // Same result as typing the amount in.
+        let mut typed = typical();
+        typed.closing_costs = out.closing_costs;
+        let typed = rent_buy_comparison(&typed).unwrap();
+        assert!((typed.end_renter_net_worth - out.end_renter_net_worth).abs() < 1.0);
+        // Under the tax-free amount and without a loan only the notary is left.
+        input.house_price = 70_000_000.0;
+        input.down_payment = 70_000_000.0;
+        let out = rent_buy_comparison(&input).unwrap();
+        assert!((out.closing_costs - 700_000.0).abs() < 1e-3);
+
+        input.closing_cost_estimate = Some(ClosingRegion::Us);
+        input.house_price = 400_000.0;
+        input.down_payment = 80_000.0;
+        let out = rent_buy_comparison(&input).unwrap();
+        assert!((out.closing_costs - 12_000.0).abs() < 1e-6);
+        assert_eq!(out.closing_breakdown, None);
+    }
+
+    fn steps(list: &[(u32, f64)]) -> Vec<RateStep> {
+        list.iter()
+            .map(|&(from_year, rate_annual)| RateStep {
+                from_year,
+                rate_annual,
+            })
+            .collect()
+    }
+
+    fn floating() -> RentBuyInput {
+        let mut input = typical();
+        input.mortgage_rate_annual = 0.05;
+        input.rate_steps = steps(&[(4, 0.11)]);
+        input.gross_monthly_income = 15_000_000.0;
+        input
+    }
+
+    #[test]
+    fn floating_rate_reamortizes_the_balance() {
+        let out = rent_buy_comparison(&floating()).unwrap();
+        assert_eq!(out.rate_periods.len(), 1);
+        let after = out.rate_periods[0];
+        assert_eq!(after.from_year, 4);
+        let owed = out.schedule[3].loan_balance;
+        assert!((after.installment - monthly_payment(owed, 0.11, 204)).abs() < 1e-3);
+        assert!((after.installment_share.unwrap() - after.installment / 15e6).abs() < 1e-12);
+        assert!(after.monthly_buy > out.monthly_buy);
+        // Fully repaid, and every rupiah paid is principal or interest.
+        assert!(out.schedule[20].loan_balance < 1.0);
+        let paid = out.total_buy - 160_000_000.0 - 240.0 * 500_000.0;
+        assert!((paid - 640_000_000.0 - out.total_interest_paid).abs() < 1.0);
+    }
+
+    #[test]
+    fn floating_at_the_same_rate_changes_nothing() {
+        let plain = rent_buy_comparison(&typical()).unwrap();
+        let mut input = typical();
+        input.wait_years = 5.0;
+        let wait = rent_buy_comparison(&input).unwrap();
+        input.rate_steps = steps(&[(4, 0.07)]);
+        let same = rent_buy_comparison(&input).unwrap();
+        assert!(
+            (same.net_advantage_buy_minus_rent - plain.net_advantage_buy_minus_rent).abs() < 1.0
+        );
+        assert!((same.total_interest_paid - plain.total_interest_paid).abs() < 1.0);
+        let (a, b) = (
+            same.wait_advantage_vs_buy_now.unwrap(),
+            wait.wait_advantage_vs_buy_now.unwrap(),
+        );
+        assert!((a - b).abs() < 1.0);
+        // Nor does it matter without a loan.
+        input.down_payment = input.house_price;
+        assert!(rent_buy_comparison(&input).unwrap().rate_periods.is_empty());
+        input.down_payment = 160_000_000.0;
+        // Steps after the loan is repaid do not count.
+        input.rate_steps = steps(&[(21, 0.11)]);
+        input.wait_years = 0.0;
+        assert_eq!(rent_buy_comparison(&input).unwrap(), plain);
+    }
+
+    /// A cheap fixed period can win the upfront cash back and the floating
+    /// installment lose it again: that is not a payback.
+    #[test]
+    fn floating_payback_has_to_last() {
+        let mut input = floating();
+        input.down_payment = 0.0;
+        input.rent_per_month = 6_500_000.0;
+        let out = rent_buy_comparison(&input).unwrap();
+        assert!(out.monthly_saving > 0.0);
+        assert!(out.schedule[3].cum_buy < out.schedule[3].cum_rent);
+        assert_eq!(out.break_even_months, None);
+        input.rent_per_month = 12_000_000.0;
+        input.closing_costs = 60_000_000.0;
+        let out = rent_buy_comparison(&input).unwrap();
+        let months = out.break_even_months.unwrap();
+        let cross = out.schedule.iter().position(|p| p.cum_buy <= p.cum_rent);
+        assert_eq!(cross, Some(months.div_ceil(12) as usize));
+    }
+
+    #[test]
+    fn rate_steps_are_validated() {
+        for list in [
+            &[(1, 0.11)][..],
+            &[(4, 11.0)],
+            &[(4, 0.08), (4, 0.09)],
+            &[(7, 0.08), (4, 0.09)],
+            &[(31, 0.11)],
+        ] {
+            let mut input = typical();
+            input.rate_steps = steps(list);
+            assert!(rent_buy_comparison(&input).is_err(), "{list:?}");
+        }
+    }
+
+    /// A published stepped offer: 4% years 1-3, 7.99% years 4-6, 9.99%
+    /// years 7-10, then floating at 11%.
+    #[test]
+    fn stepped_rates_reamortize_at_every_step() {
+        let mut input = typical();
+        input.mortgage_rate_annual = 0.04;
+        input.rate_steps = steps(&[(4, 0.0799), (7, 0.0999), (11, 0.11)]);
+        let out = rent_buy_comparison(&input).unwrap();
+        assert_eq!(out.rate_periods.len(), 3);
+        for period in &out.rate_periods {
+            let done = period.from_year - 1;
+            let owed = out.schedule[done as usize].loan_balance;
+            let expected = monthly_payment(owed, period.rate_annual, (20 - done) * 12);
+            assert!((period.installment - expected).abs() < 1e-3);
+        }
+        assert!(out.schedule[20].loan_balance < 1.0);
+        let paid = out.total_buy - 160_000_000.0 - 240.0 * 500_000.0;
+        assert!((paid - 640_000_000.0 - out.total_interest_paid).abs() < 1.0);
+    }
+
+    #[test]
+    fn new_home_vat_is_an_upfront_cost() {
+        let run = |price: f64, kind| {
+            let mut input = typical();
+            input.house_price = price;
+            input.new_home_vat = Some(kind);
+            rent_buy_comparison(&input).unwrap()
+        };
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 1.0, "{a} vs {b}");
+        let full = run(800e6, NewHomeVat::Full);
+        near(full.vat_due, 88e6);
+        near(full.upfront_buy, 248e6);
+        let relief = run(800e6, NewHomeVat::Relief);
+        near(relief.vat_due, 0.0);
+        near(relief.vat_borne, 88e6);
+        near(relief.upfront_buy, 160e6);
+        // Rp3B: only the first Rp2B is covered. Above Rp5B: nothing is.
+        near(run(3e9, NewHomeVat::Relief).vat_due, 110e6);
+        near(run(5e9, NewHomeVat::Relief).vat_due, 330e6);
+        near(run(6e9, NewHomeVat::Relief).vat_due, 660e6);
+        near(run(30e9, NewHomeVat::Full).vat_due, 3.6e9);
+        // Costs the buyer exactly what the same closing cost would.
+        let mut typed = typical();
+        typed.closing_costs = 88e6;
+        let typed = rent_buy_comparison(&typed).unwrap();
+        near(
+            typed.net_advantage_buy_minus_rent,
+            full.net_advantage_buy_minus_rent,
+        );
     }
 
     #[test]

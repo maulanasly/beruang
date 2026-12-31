@@ -1830,3 +1830,51 @@ async fn visitor_uniques_estimate_tracks_distinct_identities() {
         "HLL estimate {uniques} for 3 distinct visitors"
     );
 }
+
+/// Rent-vs-buy: estimated closing costs, PPN and stepped rates over the wire;
+/// unordered steps or an unknown region are a 422.
+#[tokio::test]
+async fn rent_buy_estimate_and_floating_rate() {
+    let app = beruang_gateway::routes::create_router();
+    let base = serde_json::json!({
+        "house_price": 800000000.0, "down_payment": 160000000.0,
+        "mortgage_rate_annual": 0.05, "tenor_years": 20.0,
+        "rent_per_month": 3000000.0, "other_buy_costs_per_month": 500000.0,
+        "closing_cost_estimate": "id", "new_home_vat": "full",
+        "rate_steps": [{"from_year": 4, "rate_annual": 0.0799}, {"from_year": 7, "rate_annual": 0.11}],
+    });
+    let mut unordered = base.clone();
+    unordered["rate_steps"][1]["from_year"] = 4.into();
+    let mut region = base.clone();
+    region["closing_cost_estimate"] = "mars".into();
+    for (payload, status) in [
+        (base, StatusCode::OK),
+        (unordered, StatusCode::UNPROCESSABLE_ENTITY),
+        (region, StatusCode::UNPROCESSABLE_ENTITY),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/rent-vs-buy/comparison")
+                    .header("content-type", "application/json")
+                    .body(Body::from(payload.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), status);
+        let body = response_body_json(response).await;
+        if status == StatusCode::OK {
+            assert_eq!(
+                body["closing_costs"].as_f64().unwrap().round(),
+                56_800_000.0
+            );
+            assert_eq!(body["vat_due"].as_f64().unwrap().round(), 88_000_000.0);
+            assert_eq!(body["rate_periods"][1]["from_year"], 7);
+        } else {
+            assert!(body["detail"].is_string());
+        }
+    }
+}

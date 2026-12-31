@@ -284,3 +284,5 @@ details.card[open]>summary{margin-bottom:10px}
 .seg-toggle button{min-height:26px;min-width:34px;padding:2px 8px;font-size:var(--fs-xs);line-height:1.4;border-radius:999px 0 0 999px}
 .seg-toggle button+button{border-radius:0 999px 999px 0;margin-left:-1px}
 @media(max-width:560px){.rb-compare th,.rb-compare td{padding:10px 8px}}
+.entry-grid input:disabled{opacity:.5;cursor:not-allowed}
+::placeholder{color:var(--muted);opacity:1}
