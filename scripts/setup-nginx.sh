@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # setup-nginx.sh — install nginx server block for kalkulator
-# (80 -> 127.0.0.1:8000), coexisting with the monthly-logs vhost.
+# (80 -> 127.0.0.1:8002), coexisting with the monthly-logs vhost.
 # Serves kalkulator.rayakala.ink (canonical) + kalkulator.rayakala.id and
 # hitung.rayakala.id (apex + www .id belong to rayakala-landing).
 # Idempotent. Run as root on an already-bootstrapped server:
@@ -72,4 +72,4 @@ for name in $ALIASES; do
 done
 
 echo "Nginx OK. Public HTTP: http://43.173.12.145/ ; HTTPS (after setup-tls.sh): https://$DOMAIN/"
-echo "Note: app :8000 stays on localhost behind nginx; do not expose it publicly."
+echo "Note: app :8002 stays on localhost behind nginx; do not expose it publicly."

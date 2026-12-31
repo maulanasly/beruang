@@ -1,0 +1,17 @@
+# Beruang in turaes, as the app kalkulator on tencent-2.
+# Not named beruang: the service from before turaes has that name.
+name: kalkulator
+description: Beruang calculators
+server: tencent-2
+# Never read: the app follows the build store. turaes requires a path.
+binary: /var/lib/turaes/bin/kalkulator
+port: 8002
+health:
+  path: /health
+resources:
+  memory_mb: 128
+# No domain: nginx on the server has the addresses and certificate.
+env:
+  RUST_LOG: info
+  # For absolute links (og:url, canonical, sitemap). hitung.rayakala.id is an alias.
+  PUBLIC_BASE_URL: https://kalkulator.rayakala.ink

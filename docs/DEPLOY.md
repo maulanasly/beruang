@@ -1,23 +1,31 @@
-# beruang production deploy runbook — kalkulator (.ink canonical + .id aliases) on 43.173.12.145.
-#
-# Flow: cut a GitHub Release (stable) -> `Build + Deploy` workflow builds the
-# release binary -> scp to the VPS -> install-release.sh installs, restarts,
-# healthchecks. Same shape as monthly-logs, minus the database.
-#
-# Beruang keeps NO server-side state (ledgers live in each visitor's
-# browser) and needs NO secrets, so there is no DB backup and no env file.
+# Running Beruang
 
-## 0. One-time GitHub secrets (repo Settings -> Secrets -> Actions)
+Server: `43.173.12.145` (`tencent-2`), shared with the landing page, Pantura and others.
+Sites: `kalkulator.rayakala.ink` (canonical) and `hitung.rayakala.id`, through nginx to
+`127.0.0.1:8002`. [turaes](https://github.com/maulanasly/turaes) runs it as the app
+`kalkulator`; its control plane is on the Pi. Beruang keeps nothing on the server
+(ledgers live in each visitor's browser) and needs no secrets.
 
-| Secret         | Value              |
-| -------------- | ------------------ |
-| `DEPLOY_HOST`  | `43.173.12.145`    |
-| `DEPLOY_USER`  | `deploy`           |
-| `DEPLOY_PORT`  | `22`               |
-| `DEPLOY_KEY`   | deploy SSH private key (ed25519) |
-| `KNOWN_HOSTS`  | `ssh-keyscan` output for the host |
+| What | How |
+|---|---|
+| Ship | merge to `main`, then `make release VERSION=x.y.z`; live a few minutes later |
+| Ship without a release | Actions, `Build + Deploy`, `Run workflow` on `main` |
+| Last build | on the Pi: `turaes app follow kalkulator` |
+| Undo a deploy | **Roll back** in the turaes dashboard, or on the Pi: `turaes app rollback kalkulator` |
+| Changed `deploy/turaes.yaml` | on the Pi: `turaes apply -f turaes.yaml`, then `turaes app deploy kalkulator` |
+| Logs | on the server: `journalctl -u kalkulator -f` |
 
-## 1. One-time DNS
+Prereleases and drafts are not deployed. **The weekday market snapshot deploys all of
+`main`**, so work that is merged but not released goes live with it.
+
+`.github/workflows/deploy.yml` uploads the build to `builds.rayakala.ink`, and turaes
+fetches it. GitHub stores no key for this. If a build does not answer `/health`, turaes
+goes back to the one before. turaes shows the commit of `main` that started the build,
+which can be newer than the release it built.
+
+On the Pi, load turaes' settings first, as root: `set -a; . /etc/turaes/turaes.env`.
+
+## DNS
 
 Create **A** records → `43.173.12.145` (Rumahweb, outside Tencent):
 `kalkulator.rayakala.ink`, `hitung.rayakala.id`
@@ -25,62 +33,29 @@ Create **A** records → `43.173.12.145` (Rumahweb, outside Tencent):
 Apex + `www.rayakala.id` belong to rayakala-landing, not this vhost.
 Verify from the VPS before requesting TLS: `getent hosts kalkulator.rayakala.ink hitung.rayakala.id`.
 
-## 2. One-time server bootstrap (as root on the VPS)
+## New server
 
-The `deploy` SSH user and nginx already exist (monthly-logs). Copy
-`scripts/bootstrap-server.sh`, `deploy/beruang.service`,
-`deploy/nginx-beruang.conf`, `scripts/setup-nginx.sh` to the server, then:
+1. Join it to turaes. On the build store's server, add
+   `kalkulator=maulanasly/beruang@main:deploy.yml` to `TURAES_BUILDS_SOURCES` in
+   `/etc/turaes/builds.env`, then `systemctl restart turaes-builds`.
+2. Set `server` in `deploy/turaes.yaml`, copy it to the Pi and run there:
 
-```bash
-bash bootstrap-server.sh        # beruang user, dirs, sudoers, unit, nginx vhost
-bash scripts/setup-nginx.sh     # install vhost, reload, local healthcheck
-DOMAIN=kalkulator.rayakala.ink EXTRA_DOMAINS="hitung.rayakala.id www.rayakala.ink" EMAIL=you@example.com bash scripts/setup-tls.sh
-```
+   ```bash
+   turaes apply -f turaes.yaml
+   turaes app follow kalkulator --url https://builds.rayakala.ink --token-file <read token>
+   ```
 
-`setup-tls.sh` uses Let's Encrypt HTTP-01 via the nginx plugin, adds the
-`:443` block + http→https redirect, verifies `https://…/health`, and runs a
-renewal dry-run (renewals continue via the certbot systemd timer).
+   The build store has one read token for all apps.
+3. On the server, as root, with `deploy/` and `scripts/` copied there:
 
-## 3. Day-to-day: ship a release
+   ```bash
+   bash scripts/setup-nginx.sh
+   DOMAIN=kalkulator.rayakala.ink EXTRA_DOMAINS="hitung.rayakala.id" EMAIL=you@example.com bash scripts/setup-tls.sh
+   ```
 
-1. Feature branch -> PR to `main` (CI runs fmt + clippy + test + build).
-2. Merge, then cut a GitHub Release (stable, non-prerelease).
-   `Build + Deploy` builds `--release`, copies the binary + installer +
-   unit to `/tmp`, and runs `install-release.sh` (keeps `.prev`,
-   refreshes the unit, restarts, polls `/health` 20×).
-3. Verify: `curl -f https://kalkulator.rayakala.ink/health` plus
-   `https://hitung.rayakala.id/health`, and check a
-   versioned asset URL (`/js/app.js?v=…`) changed.
-4. Manual redeploy without a release: Actions -> `Build + Deploy` ->
-   `Run workflow` (`workflow_dispatch`).
+   `setup-nginx.sh` replaces the site's config, so run `setup-tls.sh` after it.
 
-Prereleases never deploy (workflow guard); drafts never fire `published`.
-
-## 4. Rollback
-
-```bash
-sudo bash /opt/beruang/scripts/rollback.sh   # .prev binary + restart + healthcheck
-```
-
-## 5. File inventory
-
-| Path (VPS) | Source |
-|---|---|
-| `/usr/local/bin/beruang-gateway` (+`.prev`) | CI artifact |
-| `/etc/systemd/system/beruang.service` | `deploy/beruang.service` |
-| `/etc/nginx/sites-{available,enabled}/beruang` | `deploy/nginx-beruang.conf` |
-| `/etc/letsencrypt/live/kalkulator.rayakala.ink/` | certbot (SANs: `.ink` + `hitung.rayakala.id` + legacy `www.rayakala.ink` used by landing vhost; expand with `EXTRA_DOMAINS` as DNS grows) |
-| `/var/lib/beruang/` | working dir (no app writes) |
-| `/opt/beruang/scripts/` | operator copy of `scripts/` |
-
-## 6. Operate
-
-- Logs: `journalctl -u beruang -f`
-- Status: `systemctl status beruang nginx --no-pager`
-- TLS renewals: `systemctl list-timers | grep -i certbot`
-- Keep tcp/8000 off the public firewall; app stays on localhost behind nginx.
-
-## 7. Market-data snapshot (degraded tier)
+## Market-data snapshot (degraded tier)
 
 `static/data/snapshot.json` is refreshed every weekday by the `Market
 snapshot` workflow (cron 11:00 UTC, after the IDX close) and auto-deployed
