@@ -1,15 +1,19 @@
 // Per-asset CSV/JSON import-export (legacy Vue ledger-I/O parity).
 // Pure functions, no framework.
+import { isOldRow } from './deposits.js';
 
 export const ASSET_COLUMNS = {
     'mutual-funds': ['date', 'installment_amount', 'current_value'],
     stocks: ['symbol', 'date', 'installment_amount', 'new_share_purchases', 'dividends', 'dividend_yield', 'current_value'],
-    'term-deposits': ['date', 'installment_amount', 'current_value', 'term_months', 'maturity_date'],
+    'term-deposits': ['date', 'amount', 'interest_rate', 'term_months', 'maturity_date', 'rollover'],
 };
+// Deposit files exported before each row had its own amount and rate; the
+// page and store convert these rows (deposits.js).
+const OLD_TD_COLUMNS = ['date', 'installment_amount', 'current_value', 'term_months', 'maturity_date'];
 
 const NUMERIC_FIELDS = new Set([
     'installment_amount', 'current_value', 'new_share_purchases',
-    'dividends', 'dividend_yield', 'term_months',
+    'dividends', 'dividend_yield', 'term_months', 'amount', 'interest_rate', 'rollover',
 ]);
 
 const HEADER_ALIASES = { 'stock code': 'symbol', symbol: 'symbol' };
@@ -39,21 +43,12 @@ export function exportLedgerCsvTemplate(asset) {
         if (c === 'symbol') return 'BBCA';
         if (c === 'maturity_date') return '2027-07-31';
         if (c === 'term_months') return '12';
+        if (c === 'amount') return '10000000';
+        if (c === 'interest_rate') return '4';
+        if (c === 'rollover') return '0';
         return '1000';
     }).join(',');
     const header = columns.map(c => (c === 'symbol' ? 'stock code' : c)).join(',');
-    // Deposits read best as a cumulative pair: second row adds fresh money
-    // on top of the running balance, mirroring the bundled sample data.
-    if (asset === 'term-deposits') {
-        const second = columns.map(c => {
-            if (c === 'date') return '2026-08-31';
-            if (c === 'maturity_date') return '2027-08-31';
-            if (c === 'term_months') return '12';
-            if (c === 'current_value') return '2005';
-            return '1000';
-        }).join(',');
-        return `${header}\n${sample}\n${second}\n`;
-    }
     return `${header}\n${sample}\n`;
 }
 
@@ -118,7 +113,7 @@ function parseCsvRow(line, delimiter = ',') {
 }
 
 export function parseLedgerCsv(asset, text) {
-    const columns = columnsFor(asset);
+    let columns = columnsFor(asset);
     const errors = [], entries = [];
     const rawLines = String(text || '').split(/\r?\n/);
     const headerLine = rawLines.findIndex(l => l.trim() !== '');
@@ -130,6 +125,7 @@ export function parseLedgerCsv(asset, text) {
     const decimalComma = delimiter === ';';
     const header = parseCsvRow(headerText, delimiter).map(h => h.trim().toLowerCase());
     const resolved = header.map(h => HEADER_ALIASES[h] ?? h);
+    if (asset === 'term-deposits' && resolved.join(',') === OLD_TD_COLUMNS.join(',')) columns = OLD_TD_COLUMNS;
     if (resolved.join(',') !== columns.join(',')) {
         return { entries: [], errors: [{ line: headerLine + 1, type: 'missingHeader' }] };
     }
@@ -168,9 +164,10 @@ export function parseLedgerJson(asset, text) {
     rawEntries.forEach((entry, index) => {
         const line = index + 1;
         const value = entry && typeof entry === 'object' ? entry : {};
+        const columns = asset === 'term-deposits' && isOldRow(value) ? OLD_TD_COLUMNS : columnsFor(asset);
         const rowErrors = [];
         if (!isValidDate(value.date)) rowErrors.push({ line, type: 'invalidDate', field: 'date' });
-        for (const column of columnsFor(asset)) {
+        for (const column of columns) {
             // Lenient like the CSV path: numeric strings coerce (spreadsheets
             // and hand-edited backups); only truly non-numeric values fail.
             if (NUMERIC_FIELDS.has(column) && value[column] != null && value[column] !== '' &&
@@ -181,7 +178,7 @@ export function parseLedgerJson(asset, text) {
         if (rowErrors.length) errors.push(...rowErrors);
         else {
             const cleaned = { date: value.date };
-            columnsFor(asset).forEach(column => {
+            columns.forEach(column => {
                 if (column === 'date') return;
                 cleaned[column] = value[column] ?? (NUMERIC_FIELDS.has(column) ? 0 : '');
             });

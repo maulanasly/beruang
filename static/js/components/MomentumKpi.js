@@ -15,11 +15,6 @@ export function MomentumKpi({ ledger, summary, asset, settings }) {
     const fmt = (key, value) => formatCellValue(key, value, locale, currency);
 
     const returns = rows.map((row) => {
-        if (asset === 'term-deposits') {
-            const start = Number(row.month_start_value) || 0;
-            const interest = Number(row.prorated_interest) || 0;
-            return start > 0 ? interest / start : null;
-        }
         return typeof row.mom_return === 'number' ? row.mom_return : null;
     });
     const twr = annualize(chainLink(returns), rows[0]?.date, rows[rows.length - 1]?.date);
@@ -29,14 +24,7 @@ export function MomentumKpi({ ledger, summary, asset, settings }) {
     const twrText = twr == null ? html`<span class="muted kpi-na">${t(locale, 'kpi.notEnoughData')}</span>` : fmt('xirr', twr);
 
     let cards;
-    if (asset === 'term-deposits') {
-        cards = [
-            { label: dateLabel, value: fmt('date', latest.date) },
-            { label: t(locale, 'kpi.latestProratedInterest'), value: fmt('prorated_interest', latest.prorated_interest), hint: 'glossary.prorated' },
-            { label: t(locale, 'kpi.currentApy'), value: fmt('apy', sum.apy), hint: 'glossary.apy' },
-            { label: t(locale, 'kpi.latestTwr'), value: twrText, hint: 'glossary.twr' },
-        ];
-    } else if (asset === 'stocks') {
+    if (asset === 'stocks') {
         cards = [
             { label: dateLabel, value: fmt('date', latest.date) },
             { label: t(locale, 'kpi.latestMom'), value: fmt('mom_return', latest.mom_return), hint: 'glossary.moM' },

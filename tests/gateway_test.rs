@@ -547,6 +547,42 @@ async fn portfolio_canonical_and_alias() {
     }
 }
 
+/// Bank-style deposit interest: simple, per-deposit rate, after tax.
+#[tokio::test]
+async fn deposit_interest_matches_model() {
+    let post = |payload: serde_json::Value| {
+        beruang_gateway::routes::create_router().oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/term-deposits/interest")
+                .header("content-type", "application/json")
+                .body(Body::from(payload.to_string()))
+                .unwrap(),
+        )
+    };
+    let response = post(serde_json::json!({
+        "as_of": "2026-08-01", "tax_free_limit": 7500000.0,
+        "deposits": [
+            {"date": "2026-01-31", "amount": 100000000.0, "annual_rate": 0.04, "term_months": 1},
+            {"date": "2026-07-15", "amount": 100000000.0, "annual_rate": 0.03, "term_months": 3},
+        ],
+    }))
+    .await
+    .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response_body_json(response).await;
+    assert_eq!(body["deposits"][0]["maturity_date"], "2026-02-28");
+    assert_eq!(body["deposits"][0]["status"], "matured");
+    let net = 100000000.0 * 0.03 * 92.0 / 365.0 * 0.8;
+    assert!((body["deposits"][1]["interest_net"].as_f64().unwrap() - net).abs() < 1e-3);
+    assert_eq!(body["summary"]["next_maturity_date"], "2026-10-15");
+    assert_eq!(body["summary"]["tax_free"], false);
+
+    let bad = post(serde_json::json!({"deposits": []})).await.unwrap();
+    assert_eq!(bad.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(response_body_json(bad).await["detail"].is_string());
+}
+
 /// EV comparison: typical ID inputs break even; bad input keeps 422 shape.
 #[tokio::test]
 async fn ev_comparison_matches_model() {

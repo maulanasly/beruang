@@ -6,8 +6,8 @@ use axum::response::{IntoResponse, Response};
 use chrono::Local;
 
 use super::super::calc::{
-    mutual_fund_returns, stock_returns, term_deposit_returns, CalcError, MutualFundEntry,
-    StockEntry, TermDepositEntry,
+    bank_deposits, mutual_fund_returns, stock_returns, term_deposit_returns, BankDepositInput,
+    CalcError, MutualFundEntry, StockEntry, TermDepositEntry,
 };
 
 fn unprocessable(message: String) -> Response {
@@ -138,6 +138,35 @@ pub async fn term_deposits(req: Request) -> Response {
         Err(err) => {
             crate::metrics::record_calc(CALC, "error");
             calc_error_response("/api/v1/term-deposits/returns", err)
+        }
+    }
+}
+
+/// Bank-style simple interest; `term_deposits` stays the oracle port.
+pub async fn deposit_interest(req: Request) -> Response {
+    const CALC: &str = "deposit-interest";
+    let body = match read_json(req).await {
+        Ok(body) => body,
+        Err(resp) => {
+            crate::metrics::record_calc(CALC, "error");
+            return *resp;
+        }
+    };
+    let input: BankDepositInput = match serde_json::from_value(body) {
+        Ok(input) => input,
+        Err(e) => {
+            crate::metrics::record_calc(CALC, "error");
+            return unprocessable(format!("Invalid input: {e}"));
+        }
+    };
+    match bank_deposits(&input, Local::now().date_naive()) {
+        Ok(result) => {
+            crate::metrics::record_calc(CALC, "ok");
+            axum::Json(result).into_response()
+        }
+        Err(err) => {
+            crate::metrics::record_calc(CALC, "error");
+            calc_error_response("/api/v1/term-deposits/interest", err)
         }
     }
 }

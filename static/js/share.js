@@ -1,9 +1,10 @@
 import { html, useState } from './vendor/preact-htm-signals.js';
 import { t } from './i18n.js';
+import { maturityOf, ratePct } from './deposits.js';
 import { canonicalPath, getRouteQuery } from './router.js';
 
 // Shareable calculator links: `?s=` carries a base64url JSON snapshot of
-// the ledger (plus apy for deposits) on the canonical Indonesian path,
+// the ledger (old deposit links also carry one apy) on the canonical Indonesian path,
 // so a shared link reproduces the sender's inputs on any device.
 const MAX_ROWS = 120;
 
@@ -70,7 +71,7 @@ export function ShareLink({ route, state, locale }) {
 
 // Payload normalization shared by calculate actions and the dashboard's
 // staleness check: identical input always yields identical output.
-export function normalizeLedgerEntries(asset, entries, apy) {
+export function normalizeLedgerEntries(asset, entries) {
     const num = (v) => Number(v) || 0;
     if (asset === 'mutual-funds') {
         return entries.map(e => ({
@@ -89,16 +90,14 @@ export function normalizeLedgerEntries(asset, entries, apy) {
             dividend_yield: e.dividend_yield ? Number(e.dividend_yield) / 100 : null,
         }));
     }
-    return {
-        apy: Number(apy),
-        entries: (entries || []).map(e => ({
-            date: e.date,
-            installment_amount: num(e.installment_amount),
-            current_value: num(e.current_value),
-            term_months: Number(e.term_months) || 12,
-            maturity_date: e.maturity_date || null,
-        })),
-    };
+    return (entries || []).map(e => ({
+        date: e.date,
+        amount: num(e.amount),
+        annual_rate: (ratePct(e.interest_rate) || 0) / 100,
+        term_months: Number(e.term_months) || 12,
+        maturity_date: maturityOf(e) || null,
+        rollover: !!e.rollover,
+    }));
 }
 
 // Key-order-stable serialization so snapshots compare equal regardless
@@ -114,6 +113,6 @@ export function stableStringify(value) {
     return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${stableStringify(value[k])}`).join(',')}}`;
 }
 
-export function calcSnapshot(asset, entries, apy) {
-    return stableStringify(normalizeLedgerEntries(asset, entries, apy));
+export function calcSnapshot(asset, entries) {
+    return stableStringify(normalizeLedgerEntries(asset, entries));
 }

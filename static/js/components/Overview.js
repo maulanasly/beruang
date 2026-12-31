@@ -2,11 +2,11 @@ import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { loadLedgers, saveLedgers, isSampleLedgers, emptyLedgers, RESTORED_EVENT } from '../store.js';
 import { followLink, localize } from '../router.js';
 import { calcSnapshot } from '../share.js';
-import { formatCurrency, formatPercent, formatRate, todayIso, formatDate } from '../utils.js';
+import { formatCurrency, formatPercent, formatRate, formatDate } from '../utils.js';
 import { t } from '../i18n.js';
 import { InfoTip } from './InfoTip.js';
 import { buildMonthlyReturns, portfolioTwr } from '../finance.js';
-import { buildPortfolioInterest } from '../depositInterest.js';
+import { estimateTimeline } from '../deposits.js';
 import { GoalsPanel } from './GoalsPanel.js';
 import { PortfolioIo } from './PortfolioIo.js';
 import { useUndo, UndoBar } from './Undo.js';
@@ -64,20 +64,20 @@ export function Overview({ settings }) {
         ? ledgers.results['mutual-funds'].ledger : null;
     const stLedger = ledgers.results?.stocks?.ledger?.length
         ? ledgers.results.stocks.ledger : null;
-    const tdLedger = ledgers.results?.['term-deposits']?.ledger?.length
-        ? ledgers.results['term-deposits'].ledger : null;
+    const tdResult = ledgers.results?.['term-deposits'] || null;
+    const tdLedger = tdResult?.timeline || null;
+    const tdRows = tdLedger ?? estimateTimeline(tdEntries);
 
     const mfVal = mfLedger ? Number(lastRow(mfLedger).current_value) || 0
         : mfEntries.length ? Number(mfEntries[mfEntries.length - 1].current_value) || 0 : 0;
     const stVal = stLedger ? Number(lastRow(stLedger).current_value) || 0
         : stEntries.length ? Number(stEntries[stEntries.length - 1].current_value) || 0 : 0;
-    const tdVal = tdLedger ? Number(lastRow(tdLedger).current_value) || 0
-        : tdEntries.length ? Number(tdEntries[tdEntries.length - 1].current_value) || 0 : 0;
+    const tdVal = tdResult ? tdResult.summary.current_value : Number(lastRow(tdRows)?.current_value) || 0;
     const total = mfVal + stVal + tdVal;
 
     const mfInv = mfLedger ? sumField(mfLedger, 'installment_amount') : sumField(mfEntries, 'installment_amount');
     const stInv = stLedger ? sumField(stLedger, 'installment_amount', 'new_share_purchases') : sumField(stEntries, 'installment_amount', 'new_share_purchases');
-    const tdInv = tdLedger ? sumField(tdLedger, 'installment_amount') : sumField(tdEntries, 'installment_amount');
+    const tdInv = sumField(tdRows, 'installment_amount');
     const totalInv = mfInv + stInv + tdInv;
     const pnl = total - totalInv;
 
@@ -89,33 +89,22 @@ export function Overview({ settings }) {
     // Edited-since-calculation: live rows no longer match the snapshot
     // stored with the result (autosave persists every keystroke, so the
     // store always holds the newest edits, never the calc-time rows).
-    const tdApyLive = ledgers['term-deposits']?.apy;
     const mfEdited = ledgers.results?.['mutual-funds']?.calcSnapshot != null
         && calcSnapshot('mutual-funds', mfEntries) !== ledgers.results['mutual-funds'].calcSnapshot;
     const stEdited = ledgers.results?.stocks?.calcSnapshot != null
         && calcSnapshot('stocks', stEntries) !== ledgers.results.stocks.calcSnapshot;
     const tdEdited = ledgers.results?.['term-deposits']?.calcSnapshot != null
-        && calcSnapshot('term-deposits', tdEntries, tdApyLive) !== ledgers.results['term-deposits'].calcSnapshot;
+        && calcSnapshot('term-deposits', tdEntries) !== ledgers.results['term-deposits'].calcSnapshot;
     const editedAny = mfEdited || stEdited || tdEdited;
     const editedText = t(locale, 'overview.edited');
 
     const stDiv = stLedger ? sumField(stLedger, 'dividends') : null;
-    const tdApy = typeof ledgers.results?.['term-deposits']?.summary?.apy === 'number'
-        ? ledgers.results['term-deposits'].summary.apy : null;
-
-    // Term-deposit interest preview (monthly + next 12 months, net of tax).
-    const tdSummary = ledgers.results?.['term-deposits']?.summary;
-    let tdInterest = null;
-    if (tdLedger && tdSummary && typeof tdSummary.monthly_rate === 'number') {
-        const port = buildPortfolioInterest(tdLedger, tdSummary.monthly_rate, settings.taxRate ?? 0.2);
-        const currentMonth = todayIso().slice(0, 7);
-        const next12 = port.months.filter(m => m.month >= currentMonth).slice(0, 12);
-        tdInterest = {
-            month: Number(lastRow(tdLedger)?.prorated_interest) || 0,
-            next12Net: next12.reduce((s, m) => s + m.net, 0),
-            nextMaturity: tdSummary.next_maturity_date,
-        };
-    }
+    const tdRate = tdResult?.summary?.average_rate ?? null;
+    const tdInterest = tdResult && {
+        month: tdResult.summary.interest_this_month_net,
+        next12Net: tdResult.summary.interest_next_12_net,
+        nextMaturity: tdResult.summary.next_maturity_date,
+    };
 
     const calcTimes = [
         ledgers.results?.['mutual-funds']?.calculatedAt,
@@ -136,7 +125,7 @@ export function Overview({ settings }) {
     // Union timeline for the trend chart.
     const mfCum = cumulativeByDate(mfEntries, false);
     const stCum = cumulativeByDate(stEntries, true);
-    const tdCum = cumulativeByDate(tdEntries, false);
+    const tdCum = cumulativeByDate(tdRows, false);
     const dates = [...new Set([...mfCum, ...stCum, ...tdCum].map(r => r.date))].sort();
     function lastAt(cum, date) {
         let out = null;
@@ -154,7 +143,7 @@ export function Overview({ settings }) {
     const monthly = buildMonthlyReturns({
         'mutual-funds': mfEntries,
         stocks: stEntries,
-        'term-deposits': tdEntries,
+        'term-deposits': tdRows,
     });
     const twr = portfolioTwr(monthly);
     // Benchmark input: growth of 100 chain-linked from cash-flow adjusted
@@ -176,7 +165,7 @@ export function Overview({ settings }) {
     // Clearing the sample keeps an undo (raw stored string, may be absent).
     function clearSample() {
         const before = localStorage.getItem('beruang.ledgers');
-        saveLedgers(emptyLedgers(ledgers['term-deposits']?.apy ?? 0.06));
+        saveLedgers(emptyLedgers());
         setLedgers(loadLedgers());
         undo.offer(t(locale, 'overview.sampleCleared'), () => {
             if (before == null) localStorage.removeItem('beruang.ledgers'); else localStorage.setItem('beruang.ledgers', before);
@@ -240,7 +229,7 @@ export function Overview({ settings }) {
                 <div class="card"><div class="smallcaps">${t(locale, 'overview.totalInvested')} <${InfoTip} locale=${locale} tipKey="glossary.capitalInvested" /></div><div class="amount">${formatCurrency(totalInv, locale, settings.currency)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'overview.totalValue')}</div><div class="amount">${formatCurrency(total, locale, settings.currency)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'overview.totalPnl')} <${InfoTip} locale=${locale} tipKey="glossary.pnl" /></div><div class="amount">${formatCurrency(pnl, locale, settings.currency)}</div><div style="margin-top:6px"><span class=${pnl >= 0 ? 'pill-up' : 'pill-down'}>${pnl >= 0 ? '▲ ' : '▼ '}${totalInv ? formatPercent(pnl / totalInv, locale) : '-'}</span></div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'overview.weightedXirr')} <${InfoTip} locale=${locale} tipKey=${weightedXirr != null ? 'glossary.weightedXirr' : 'glossary.apy'} /></div><div class="amount">${weightedXirr != null ? formatRate(weightedXirr, locale) : (tdApy != null && tdVal > 0 ? html`${formatPercent(tdApy, locale)} <span class="kpi-na">APY</span>` : html`<span class="muted kpi-na">${t(locale, 'overview.needsCalc')}</span>`)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'overview.weightedXirr')} <${InfoTip} locale=${locale} tipKey="glossary.weightedXirr" /></div><div class="amount">${weightedXirr != null ? formatRate(weightedXirr, locale) : (tdRate != null ? html`${formatPercent(tdRate, locale)} <span class="kpi-na">${t(locale, 'overview.depositRate')}</span>` : html`<span class="muted kpi-na">${t(locale, 'overview.needsCalc')}</span>`)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'overview.twr')} <${InfoTip} locale=${locale} tipKey="glossary.twr" /></div><div class="amount">${twr.annualized != null ? formatRate(twr.annualized, locale) : html`<span class="muted kpi-na">${t(locale, 'kpi.notEnoughData')}</span>`}</div></div>
             </div>
         </div>
@@ -257,7 +246,7 @@ export function Overview({ settings }) {
             <div class="summary-cards" style="margin:10px 0 0">
                 <div class="card" style="margin:0"><div class="smallcaps">${t(locale, 'overview.depositMonthlyInterest')}</div><div class="amount amount--sm">${formatCurrency(tdInterest.month, locale, settings.currency)}</div></div>
                 <div class="card" style="margin:0"><div class="smallcaps">${t(locale, 'overview.depositNext12')}</div><div class="amount amount--sm">${formatCurrency(tdInterest.next12Net, locale, settings.currency)}</div></div>
-                <div class="card" style="margin:0"><div class="smallcaps">${t(locale, 'overview.depositNextMaturity')}</div><div class="amount amount--sm">${tdInterest.nextMaturity || '-'}</div></div>
+                <div class="card" style="margin:0"><div class="smallcaps">${t(locale, 'overview.depositNextMaturity')}</div><div class="amount amount--sm">${tdInterest.nextMaturity ? formatDate(tdInterest.nextMaturity, locale) : '-'}</div></div>
             </div>
         </div>`}
         <h2 class="smallcaps section-label">${t(locale, 'overview.perAsset')} <${InfoTip} locale=${locale} tipKey="glossary.roi" /></h2>

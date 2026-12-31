@@ -4,7 +4,7 @@ import { t } from '../i18n.js';
 import { formatCurrency, formatAxis, formatDate } from '../utils.js';
 
 // Zero-dependency SVG chart (legacy Vue LineChart parity):
-// per-asset invested-vs-value (term deposits: expected vs value).
+// per-asset invested-vs-value.
 // Reuses the TrendChart.js SVG pattern (no npm).
 export function AssetChart({ ledger, asset, settings }) {
     const chartW = useChartWidth();
@@ -13,7 +13,7 @@ export function AssetChart({ ledger, asset, settings }) {
     if (!rows.length) return html``;
 
     const labels = rows.map(r => String(r.date));
-    let investedLabel = t(locale, 'chart.seriesInvested');
+    const investedLabel = t(locale, 'chart.seriesInvested');
     let invested;
     if (asset === 'stocks') {
         let running = 0;
@@ -21,9 +21,6 @@ export function AssetChart({ ledger, asset, settings }) {
             running += (Number(r.installment_amount) || 0) + (Number(r.new_share_purchases) || 0);
             return running;
         });
-    } else if (asset === 'term-deposits') {
-        investedLabel = t(locale, 'chart.seriesExpected');
-        invested = rows.map(r => Number(r.expected_month_end_value) || 0);
     } else {
         let running = 0;
         invested = rows.map(r => {

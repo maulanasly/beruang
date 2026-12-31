@@ -27,12 +27,9 @@ export function LedgerTable({ rows, settings, columns }) {
 export function SummaryCards({ summary, settings, omit = [] }) {
     if (!summary) return html``;
     const labels = {
-        xirr: 'kpi.latestXirr', roi: 'glossary.roi', apy: 'kpi.currentApy',
-        monthly_rate: 'depositMaturity.monthlyRate', estimated_annual_dividend: 'kpi.latestAnnualDividend',
-        estimated_monthly_dividend: 'kpi.latestMonthlyDividend', projected_fv_constant_installment: 'depositMaturity.projectedFv',
-        ending_value: 'depositMaturity.endingValue', next_maturity_date: 'overview.depositNextMaturity',
+        xirr: 'kpi.latestXirr', roi: 'glossary.roi', estimated_annual_dividend: 'kpi.latestAnnualDividend',
+        estimated_monthly_dividend: 'kpi.latestMonthlyDividend',
         total_installments: 'summary.totalInstallments', total_contribution: 'summary.totalContribution',
-        total_accrued_interest: 'depositMaturity.totalAccruedInterest', rollover_value: 'depositMaturity.rolloverValue',
     };
     // Null figures (e.g. dividend estimates with no yield entered) are
     // dropped rather than shown as a bare dash.
@@ -40,7 +37,7 @@ export function SummaryCards({ summary, settings, omit = [] }) {
     if (!entries.length) return html``;
     return html`<div class="summary-cards">
         ${entries.map(([k,v])=> {
-            const isPct = ['xirr','roi','apy','monthly_rate','dividend_yield'].includes(k);
+            const isPct = ['xirr','roi','dividend_yield'].includes(k);
             const isDate = k.includes('date');
             const display = v==null ? '-' : isDate ? formatDate(v, settings.locale) : k === 'xirr' ? formatRate(v, settings.locale) : isPct ? formatPercent(v, settings.locale) : typeof v==='number' ? formatCurrency(v, settings.locale, settings.currency) : String(v);
             const label = labels[k] ? t(settings.locale, labels[k]) : k.replaceAll('_', ' ');
