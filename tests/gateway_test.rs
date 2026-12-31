@@ -582,6 +582,36 @@ async fn ev_comparison_matches_model() {
     assert_eq!(body["breakdown_ice"]["total"], body["total_ice"]);
     assert_eq!(body["tax_ice"]["estimated"], true);
     assert!(body["range_km"].is_null());
+    assert_eq!(body["net_ev"], body["total_ev"]);
+
+    // Sold after 5 years with estimated resale values.
+    let sold = serde_json::json!({
+        "price_ice": 250000000.0, "price_ev": 300000000.0,
+        "km_per_month": 1500.0, "fuel_price_per_liter": 15950.0,
+        "fuel_km_per_liter": 12.0, "electricity_price_per_kwh": 1699.53,
+        "ev_kwh_per_100km": 15.0,
+        "service_ice_per_month": 250000.0, "service_ev_per_month": 150000.0,
+        "own_years": 5, "estimate_resale": true, "resale_ice": null,
+        "charging_loss_pct": 12, "public_share_pct": 20, "public_price_per_kwh": 2466.78,
+    })
+    .to_string();
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/ev/comparison")
+                .header("content-type", "application/json")
+                .body(Body::from(sold))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response_body_json(response).await;
+    assert_eq!(body["horizon_months"].as_u64().unwrap(), 60);
+    assert_eq!(body["resale_ev"]["estimated"], true);
+    assert!((body["resale_ice"]["value"].as_f64().unwrap() - 166_750_000.0).abs() < 1.0);
 
     // Cheaper-to-buy EV with higher running + tax cost: petrol catches up.
     let taxed = serde_json::json!({
