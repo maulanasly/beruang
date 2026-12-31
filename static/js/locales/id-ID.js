@@ -124,6 +124,10 @@ export default {
     depositNext12: '12 bulan ke depan (neto)',
     depositNextMaturity: 'Jatuh tempo berikutnya',
     loadDemo: 'Muat data contoh',
+    sampleTitle: 'Ini data contoh, bukan portofoliomu.',
+    sampleBody: 'Angka di bawah berasal dari catatan contoh bawaan. Kosongkan untuk mulai mencatat milikmu sendiri.',
+    sampleClear: 'Kosongkan data contoh',
+    sampleCleared: 'Data contoh dikosongkan.',
     edited: 'Diubah sejak hitungan. Hitung ulang.',
     estimated: 'Estimasi (belum dihitung)',
     dataWindow: 'Data {from} – {to}',
@@ -166,6 +170,7 @@ export default {
     targetLedgerRow: 'Baris Catatan Target',
     searchPlaceholder: 'Ketik untuk mencari kode saham IDX apa pun…',
     searching: 'Mencari…',
+    noMatches: 'Tidak ada kode saham yang cocok. Coba kode lain atau nama perusahaan.',
     row: 'Baris',
     updatedRow: 'Memperbarui baris {row} menggunakan {symbol} ({currency}).',
     helperNote:
@@ -177,6 +182,7 @@ export default {
     codesCount: '{count} kode saham',
   },
   glossary: {
+    cashPayback: 'Berapa bulan sampai uang muka kembali dari selisih cicilan vs sewa per bulan (uang muka ÷ hemat per bulan). Hanya arus kas bulan pertama: tanpa kenaikan harga rumah, kenaikan sewa, atau hasil investasi.',
     sharesHeld: 'Jumlah lembar saham yang kamu pegang pada tanggal ini (1 lot = 100 lembar). Dipakai untuk mengisi Nilai Saat Ini = harga terbaru × lembar.',
     evBreakEven: 'Titik impas: bulan pertama saat total biaya (harga beli, energi, servis, pajak) kedua mobil bersilangan.',
     stockCode:
@@ -245,6 +251,7 @@ export default {
     idxComposite: 'IDX Composite (IHSG)',
     lq45: 'LQ45',
     indexSelect: 'Indeks pembanding',
+    periodSelect: 'Periode pembanding',
     period1mo: '1B',
     period3mo: '3B',
     period6mo: '6B',
@@ -469,6 +476,7 @@ export default {
     debtMin: '{debt}: cicilan minimum harus lebih besar dari bunga bulan pertama ({amount}), kalau tidak utangnya tidak pernah berkurang.',
     debtName: '{debt}: nama wajib diisi (maksimal 64 karakter).',
     debtCount: 'Isi 1 sampai 12 utang.',
+    apyRange: 'APY diisi angka 0 sampai 100 (dalam persen, mis. 6 atau 5,75).',
     waitBelowTenor: 'Tahun menunda harus lebih kecil dari tenor KPR.',
     dpAbovePrice: 'Uang muka tidak boleh melebihi harga rumah.',
     dpBelowPrice: 'Uang muka harus lebih kecil dari harga.',
@@ -501,6 +509,13 @@ export default {
     body: 'Alamat ini tidak ada di Beruang. Mungkin tautannya salah ketik atau halamannya sudah dipindah.',
     home: 'Buka beranda',
     calcsLabel: 'Atau langsung ke kalkulator',
+  },
+  undo: {
+    action: 'Urungkan',
+    dismiss: 'Tutup',
+    rowRemoved: 'Baris dihapus.',
+    imported: '{rows} baris diimpor, menggantikan data sebelumnya.',
+    restored: 'Cadangan dipulihkan.',
   },
   share: {
     confirmReplace: 'Ganti {mine} baris di catatanmu dengan {count} baris dari tautan ini?',

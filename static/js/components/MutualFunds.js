@@ -2,7 +2,7 @@ import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { loadLedgers, saveLedgers, saveEntries, SAMPLE_MF } from '../store.js';
 import { calculateReturns } from '../api.js';
 import { t } from '../i18n.js';
-import { errorMessage } from '../utils.js';
+import { errorMessage, todayIso } from '../utils.js';
 import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink, normalizeLedgerEntries, calcSnapshot } from '../share.js';
 import { LedgerTable, SummaryCards } from './AssetForm.js';
@@ -15,6 +15,7 @@ import { RelatedCalcs } from './RelatedCalcs.js';
 import { InfoTip } from './InfoTip.js';
 import { ResultsSection, ResultStatus } from './ResultStatus.js';
 import { useSharedView, SharedBanner } from './SharedView.js';
+import { useUndo, UndoBar } from './Undo.js';
 
 export function MutualFunds({ settings }) {
     const [entries, setEntries] = useState(()=> loadLedgers()['mutual-funds']);
@@ -22,6 +23,7 @@ export function MutualFunds({ settings }) {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const sv = useSharedView();
+    const undo = useUndo();
 
     useEffect(()=> {
         const l=loadLedgers(); setEntries(l['mutual-funds']); setResult(l.results['mutual-funds']);
@@ -39,14 +41,16 @@ export function MutualFunds({ settings }) {
         persist(next);
     }
     function addRow(){
-        const next = [...entries, { date:new Date().toISOString().slice(0,10), installment_amount:1000, current_value:1000 }];
+        const next = [...entries, { date:todayIso(), installment_amount:1000, current_value:1000 }];
         setEntries(next);
         persist(next);
     }
     function removeRow(idx){
+        const prev = entries;
         const next = entries.filter((_,i)=>i!==idx);
         setEntries(next);
         persist(next);
+        undo.offer(t(settings.locale, 'undo.rowRemoved'), () => { setEntries(prev); persist(prev); });
     }
     function loadSample(){
         const next = SAMPLE_MF.map(e => ({ ...e }));
@@ -69,12 +73,22 @@ export function MutualFunds({ settings }) {
     // and invalidate the calculated snapshot so the dashboard flags edits.
     // Importing is an explicit act on the visitor's own ledger.
     function importRows(rows) {
+        const before = loadLedgers();
+        const prevRows = before['mutual-funds'];
+        const prevResult = before.results['mutual-funds'];
         sv.leave();
         setEntries(rows);
         saveEntries('mutual-funds', rows);
         const ledgers = loadLedgers();
         ledgers.results['mutual-funds'] = null;
         saveLedgers(ledgers);
+        undo.offer(t(settings.locale, 'undo.imported', { rows: rows.length }), () => {
+            const l = loadLedgers();
+            l['mutual-funds'] = prevRows;
+            l.results['mutual-funds'] = prevResult;
+            saveLedgers(l);
+            setEntries(prevRows); setResult(prevResult);
+        });
     }
 
     async function onCalc(rowsOverride){
@@ -141,6 +155,7 @@ export function MutualFunds({ settings }) {
                 {key:'mom_return', label:t(locale, 'column.momReturn'), fmt:'percent'},
             ]} />
         </${ResultsSection}>`}
+        <${UndoBar} undo=${undo} locale=${locale} />
         <${LedgerIo} asset="mutual-funds" entries=${entries} locale=${locale} onImport=${importRows} />
         <${RelatedCalcs} current="mutual-funds" settings=${settings} />
     </div>`;

@@ -245,7 +245,8 @@ export function RentVsBuy({ settings }) {
             // row, so this cell keeps the exact same height as every other
             // input cell and the grid stays symmetric.
             const seg = 'padding:2px 8px; font-size:var(--fs-xs); font-weight:600; line-height:1.4;';
-            return html`<label>
+            // for/id: the mode toggle buttons inside would otherwise take the label.
+            return html`<label for="rb-dp">
                 <span style="display:flex; align-items:center; justify-content:space-between; gap:6px">
                     <span>${t(locale, LABELS[key])}</span>
                     <span style="display:flex; flex:none">
@@ -257,10 +258,10 @@ export function RentVsBuy({ settings }) {
                     </span>
                 </span>
                 ${pct
-                    ? html`<select value=${form.dp_percent} onChange=${(e) => set('dp_percent', e.target.value)}>
+                    ? html`<select id="rb-dp" value=${form.dp_percent} onChange=${(e) => set('dp_percent', e.target.value)}>
                             ${pcts.map((v) => html`<option value=${v}>${v}%</option>`)}
                         </select>`
-                    : html`<${AmountInput} locale=${locale} value=${form.down_payment} onInput=${(e) => set('down_payment', e.target.value)} />`}
+                    : html`<${AmountInput} id="rb-dp" locale=${locale} value=${form.down_payment} onInput=${(e) => set('down_payment', e.target.value)} />`}
             </label>`;
         }
         return html`<label>${t(locale, LABELS[key])}
@@ -393,7 +394,7 @@ export function RentVsBuy({ settings }) {
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.monthlyRent')}</div><div class="amount" title=${full(result.monthly_rent)}>${cc(result.monthly_rent)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, result.monthly_saving >= 0 ? 'rentbuy.saving' : 'rentbuy.buyCostsMore')}</div><div class="amount" title=${full(Math.abs(result.monthly_saving))} style="color:${result.monthly_saving >= 0 ? 'var(--success)' : 'var(--danger)'}">${result.monthly_saving >= 0 ? '▲ ' : '▼ '}${cc(Math.abs(result.monthly_saving))}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.upfront')}</div><div class="amount" title=${full(result.upfront_buy)} style="font-size:var(--fs-md)">${cc(result.upfront_buy)}</div></div>
-                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.cashPayback')} <${InfoTip} locale=${locale} tipKey="glossary.roi" /></div><div class="amount" style="font-size:var(--fs-md)">${result.break_even_months == null ? t(locale, 'rentbuy.breakEvenNever') : result.break_even_months === 0 ? t(locale, 'rentbuy.cashNoDp') : t(locale, 'rentbuy.breakEvenMonths', { months: result.break_even_months })}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.cashPayback')} <${InfoTip} locale=${locale} tipKey="glossary.cashPayback" /></div><div class="amount" style="font-size:var(--fs-md)">${result.break_even_months == null ? t(locale, 'rentbuy.breakEvenNever') : result.break_even_months === 0 ? t(locale, 'rentbuy.cashNoDp') : t(locale, 'rentbuy.breakEvenMonths', { months: result.break_even_months })}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'rentbuy.wealthCrossover')}</div><div class="amount" style="font-size:var(--fs-md)">${result.net_worth_break_even_year == null ? t(locale, 'rentbuy.sensNever') : yearLabel(result.net_worth_break_even_year, locale)}</div></div>
             </div>
             <details>

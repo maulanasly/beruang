@@ -125,6 +125,10 @@ export default {
     depositNext12: 'Next 12 months (net)',
     depositNextMaturity: 'Next maturity',
     loadDemo: 'Load sample data',
+    sampleTitle: 'This is sample data, not your portfolio.',
+    sampleBody: 'The figures below come from the built-in sample records. Clear them to start recording your own.',
+    sampleClear: 'Clear sample data',
+    sampleCleared: 'Sample data cleared.',
     edited: 'Edited since calculation. Recalculate.',
     estimated: 'Estimate (not calculated yet)',
     dataWindow: 'Data {from} \u2013 {to}',
@@ -167,6 +171,7 @@ export default {
     targetLedgerRow: 'Target Ledger Row',
     searchPlaceholder: 'Type to search any IDX stock code…',
     searching: 'Searching…',
+    noMatches: 'No matching stock codes. Try another code or the company name.',
     row: 'Row',
     updatedRow: 'Updated row {row} using {symbol} ({currency}).',
     helperNote:
@@ -178,6 +183,7 @@ export default {
     codesCount: '{count} stock codes',
   },
   glossary: {
+    cashPayback: 'Months until the monthly gap between rent and the mortgage payment pays back the down payment (down payment ÷ monthly saving). First-month cash only: no home appreciation, rent growth or investment return.',
     sharesHeld: 'Number of shares you hold on this date (1 lot = 100 shares). Used to fill Current Value = latest price × shares.',
     evBreakEven: 'Break-even: the first month the total costs (purchase price, energy, service, tax) of the two cars cross.',
     stockCode:
@@ -246,6 +252,7 @@ export default {
     idxComposite: 'IDX Composite (IHSG)',
     lq45: 'LQ45',
     indexSelect: 'Benchmark index',
+    periodSelect: 'Comparison period',
     period1mo: '1M',
     period3mo: '3M',
     period6mo: '6M',
@@ -469,6 +476,7 @@ export default {
     debtMin: '{debt}: the minimum payment must be more than the first month\'s interest ({amount}), or the debt never shrinks.',
     debtName: '{debt}: a name is required (up to 64 characters).',
     debtCount: 'Enter between 1 and 12 debts.',
+    apyRange: 'Enter APY as a number from 0 to 100 (a percent, e.g. 6 or 5.75).',
     waitBelowTenor: 'Years to wait must be less than the mortgage tenor.',
     dpAbovePrice: 'Down payment cannot exceed the house price.',
     dpBelowPrice: 'Down payment must be less than the price.',
@@ -501,6 +509,13 @@ export default {
     body: 'This address does not exist on Beruang. The link may have a typo, or the page has moved.',
     home: 'Go to the home page',
     calcsLabel: 'Or go straight to a calculator',
+  },
+  undo: {
+    action: 'Undo',
+    dismiss: 'Dismiss',
+    rowRemoved: 'Row removed.',
+    imported: '{rows} rows imported, replacing the previous data.',
+    restored: 'Backup restored.',
   },
   share: {
     confirmReplace: 'Replace the {mine} rows in your records with the {count} rows from this link?',

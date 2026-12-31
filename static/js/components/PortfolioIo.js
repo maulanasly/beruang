@@ -2,6 +2,8 @@ import { html, useState } from '../vendor/preact-htm-signals.js';
 import { t } from '../i18n.js';
 import { followLink, localize } from '../router.js';
 import { parseLedgerJson, download } from '../ledgerIo.js';
+import { todayIso } from '../utils.js';
+import { useUndo, UndoBar } from './Undo.js';
 import {
     loadLedgers, loadSettings, loadGoals,
     trySaveLedgers, trySaveSettings, trySaveGoals,
@@ -42,7 +44,7 @@ function buildBackup() {
 }
 
 function backupFilename(prefix) {
-    return `${prefix}-${new Date().toISOString().slice(0, 10)}.json`;
+    return `${prefix}-${todayIso()}.json`;
 }
 
 function formatSize(bytes) {
@@ -69,6 +71,7 @@ export function PortfolioIo({ settings }) {
     const [pending, setPending] = useState(null);
     const [perAsset, setPerAsset] = useState(null);
     const [status, setStatus] = useState('');
+    const undo = useUndo();
     const [snapshotNote, setSnapshotNote] = useState('');
     const [error, setError] = useState('');
 
@@ -154,6 +157,9 @@ export function PortfolioIo({ settings }) {
         if (!pending || pending.problems) return;
         setError('');
         download(backupFilename('beruang-pre-restore'), JSON.stringify(buildBackup(), null, 2), 'application/json');
+        // Raw stored strings, so undo puts back exactly what was there.
+        const KEYS = ['beruang.ledgers', 'beruang.settings', 'beruang.goals'];
+        const before = Object.fromEntries(KEYS.map(k => [k, localStorage.getItem(k)]));
         const next = loadLedgers();
         if (pending.cleaned['mutual-funds']) next['mutual-funds'] = pending.cleaned['mutual-funds'];
         if (pending.cleaned['stocks']) next.stocks = pending.cleaned['stocks'];
@@ -173,6 +179,13 @@ export function PortfolioIo({ settings }) {
         }
         window.dispatchEvent(new Event(RESTORED_EVENT));
         setStatus(t(locale, 'backup.restored'));
+        undo.offer(t(locale, 'undo.restored'), () => {
+            for (const [k, v] of Object.entries(before)) {
+                if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v);
+            }
+            window.dispatchEvent(new Event(RESTORED_EVENT));
+            setStatus(''); setSnapshotNote('');
+        });
         setSnapshotNote(t(locale, 'backup.snapshotSaved'));
         setText(''); setFileMeta(''); setPending(null);
     }
@@ -204,6 +217,7 @@ export function PortfolioIo({ settings }) {
                 <button class="btn-ghost btn-sm" onClick=${cancelPending}>${t(locale, 'io.cancel')}</button>
             </div>
         </div>`}
+        <${UndoBar} undo=${undo} locale=${locale} />
         ${status && html`<p style="color:var(--success); font-size:var(--fs-sm)">${status}</p>
             ${snapshotNote && html`<p class="muted" style="font-size:var(--fs-sm)">${snapshotNote}</p>`}
             <p style="font-size:var(--fs-sm); display:flex; gap:8px; flex-wrap:wrap">

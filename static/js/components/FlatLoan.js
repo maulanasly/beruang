@@ -83,6 +83,9 @@ export function FlatLoan({ settings }) {
     const cc = (value) => formatCompactCurrency(value, locale, currency);
     const full = (value) => formatCurrency(value, locale, currency);
     const stale = !!result && calculatedInputs !== JSON.stringify(form);
+    // Red only when the flat quote hides a higher true rate; a 0% promo
+    // (flat = effective) is not a warning.
+    const flatTone = result && result.effective_annual_nominal * 100 - result.flatPct > 0.05 ? 'var(--danger)' : 'var(--ink)';
 
     return html`<div>
         <${Crumbs} locale=${locale} currentKey="nav.flatLoan" />
@@ -106,8 +109,8 @@ export function FlatLoan({ settings }) {
         ${result && html`<div data-results class="results-anchor" aria-labelledby="results-heading">
             <h2 id="results-heading" class="results-heading" tabindex="-1">${t(locale, 'results.title')}</h2>
             <${ResultStatus} locale=${locale} stale=${stale} />
-            <div class="card" style="border-left:4px solid var(--danger)">
-                <div class="amount" style="font-size:var(--fs-lg); color:var(--danger)">${t(locale, 'flatloan.verdict', { flat: formatFixed(result.flatPct, locale, 1), eff: formatFixed(result.effective_annual_nominal * 100, locale, 1) })}</div>
+            <div class="card" style=${`border-left:4px solid ${flatTone === 'var(--ink)' ? 'var(--hairline-strong)' : flatTone}`}>
+                <div class="amount" style=${`font-size:var(--fs-lg); color:${flatTone}`}>${t(locale, 'flatloan.verdict', { flat: formatFixed(result.flatPct, locale, 1), eff: formatFixed(result.effective_annual_nominal * 100, locale, 1) })}</div>
                 <div class="muted" style="font-size:var(--fs-sm); margin-top:4px">${t(locale, 'flatloan.method')}</div>
             </div>
             <div class="summary-cards">

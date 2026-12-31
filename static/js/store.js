@@ -119,6 +119,23 @@ export function saveEntries(asset, entries, apy) {
     saveLedgers(l);
 }
 
+/**
+ * True when every non-empty ledger is still the built-in sample (a first
+ * visit, or "Muat data contoh"), so the dashboard can say it is not the
+ * visitor's own money.
+ */
+export function isSampleLedgers(l) {
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const parts = [[l['mutual-funds'], DEFAULT_MF], [l.stocks, DEFAULT_STOCKS], [l['term-deposits']?.entries, DEFAULT_TD]]
+        .filter(([rows]) => rows?.length);
+    return parts.length > 0 && parts.every(([rows, sample]) => same(rows, sample));
+}
+
+/** Empty ledgers (stored explicitly, so the samples don't come back). */
+export function emptyLedgers(apy = 0.06) {
+    return { 'mutual-funds': [], stocks: [], 'term-deposits': { apy, entries: [] }, results: { 'mutual-funds': null, stocks: null, 'term-deposits': null } };
+}
+
 export const SAMPLE_STOCKS = DEFAULT_STOCKS.map(e => ({ ...e }));
 export const SAMPLE_MF = DEFAULT_MF.map(e => ({ ...e }));
 export const SAMPLE_TD = { apy: 0.06, entries: DEFAULT_TD.map(e => ({ ...e })) };

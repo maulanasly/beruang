@@ -59,7 +59,47 @@ export function exportLedgerCsvTemplate(asset) {
 
 function isValidDate(v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v); }
 
-function parseCsvRow(line) {
+/**
+ * Spreadsheet dates to ISO: "2026-07-31" stays, "31/07/2026" and
+ * "31-07-2026" (day first, as id-ID Excel writes them) and "2026/07/31"
+ * convert. Anything else is returned as-is and fails validation.
+ */
+export function normalizeDate(raw) {
+    const s = String(raw ?? '').trim();
+    const pad = (n) => String(n).padStart(2, '0');
+    let m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(s);
+    if (m) return `${m[1]}-${pad(m[2])}-${pad(m[3])}`;
+    m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s);
+    if (m) return `${m[3]}-${pad(m[2])}-${pad(m[1])}`;
+    return s;
+}
+
+/**
+ * Spreadsheet numbers to Number. Strips "Rp", "IDR", "%" and spaces.
+ * `decimalComma` (semicolon-separated files, i.e. id-ID Excel) reads
+ * "1.500.000,5" as 1500000.5; otherwise "1,500,000.5" is read, and a value
+ * like "1.500.000" with several dots is still taken as thousands.
+ */
+export function parseNumber(raw, decimalComma = false) {
+    let s = String(raw ?? '').replace(/\s| |rp|idr|%/gi, '');
+    if (s === '') return 0;
+    if (decimalComma) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^-?\d{1,3}(\.\d{3}){2,}$/.test(s)) s = s.replace(/\./g, '');
+    // One comma not followed by exactly three digits ("2,5", "12,75") can
+    // only be a decimal comma; "1,500" keeps the thousands reading.
+    else if (/^-?\d+,(\d{1,2}|\d{4,})$/.test(s)) s = s.replace(',', '.');
+    else s = s.replace(/,/g, '');
+    return s === '-' ? NaN : Number(s);
+}
+
+/** Separator of a CSV header line: the most common of ; tab or comma. */
+function detectDelimiter(line) {
+    const count = (ch) => line.split(ch).length - 1;
+    const best = [';', '\t', ','].map(ch => [ch, count(ch)]).sort((a, b) => b[1] - a[1])[0];
+    return best[1] > 0 ? best[0] : ',';
+}
+
+function parseCsvRow(line, delimiter = ',') {
     const values = [];
     let current = '', inQuotes = false;
     for (let i = 0; i < line.length; i++) {
@@ -70,7 +110,7 @@ function parseCsvRow(line) {
                 else inQuotes = false;
             } else current += ch;
         } else if (ch === '"') inQuotes = true;
-        else if (ch === ',') { values.push(current); current = ''; }
+        else if (ch === delimiter) { values.push(current); current = ''; }
         else current += ch;
     }
     values.push(current);
@@ -83,7 +123,12 @@ export function parseLedgerCsv(asset, text) {
     const rawLines = String(text || '').split(/\r?\n/);
     const headerLine = rawLines.findIndex(l => l.trim() !== '');
     if (headerLine === -1) return { entries: [], errors: [{ line: 1, type: 'empty' }] };
-    const header = parseCsvRow(rawLines[headerLine]).map(h => h.trim());
+    // Excel "CSV UTF-8" starts with a byte-order mark; id-ID Excel separates
+    // with ";" and writes decimal commas.
+    const headerText = rawLines[headerLine].replace(/^﻿/, '');
+    const delimiter = detectDelimiter(headerText);
+    const decimalComma = delimiter === ';';
+    const header = parseCsvRow(headerText, delimiter).map(h => h.trim().toLowerCase());
     const resolved = header.map(h => HEADER_ALIASES[h] ?? h);
     if (resolved.join(',') !== columns.join(',')) {
         return { entries: [], errors: [{ line: headerLine + 1, type: 'missingHeader' }] };
@@ -91,12 +136,13 @@ export function parseLedgerCsv(asset, text) {
     rawLines.slice(headerLine + 1).forEach((line, index) => {
         if (!line.trim()) return;
         const lineNumber = headerLine + index + 2;
-        const values = parseCsvRow(line);
+        const values = parseCsvRow(line, delimiter);
         const entry = {};
         columns.forEach((column, i) => {
             const raw = values[i]?.trim() ?? '';
-            if (column === 'date' || column === 'symbol' || column === 'maturity_date') entry[column] = raw;
-            else if (NUMERIC_FIELDS.has(column)) entry[column] = raw === '' ? 0 : Number(raw);
+            if (column === 'date' || column === 'maturity_date') entry[column] = raw === '' ? '' : normalizeDate(raw);
+            else if (column === 'symbol') entry[column] = raw;
+            else if (NUMERIC_FIELDS.has(column)) entry[column] = parseNumber(raw, decimalComma);
             else entry[column] = raw;
         });
         const rowErrors = [];

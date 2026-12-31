@@ -1,7 +1,7 @@
 import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { loadLedgers, saveLedgers, saveEntries, SAMPLE_STOCKS } from '../store.js';
 import { calculateReturns, fetchQuote, searchIdx } from '../api.js';
-import { formatCurrency, formatPercent, displaySymbol, errorMessage } from '../utils.js';
+import { formatCurrency, formatPercent, displaySymbol, errorMessage, todayIso, formatDate } from '../utils.js';
 import { LedgerTable, SummaryCards } from './AssetForm.js';
 import { DividendFocus } from './DividendFocus.js';
 import { PriceHistory } from './PriceHistory.js';
@@ -17,6 +17,7 @@ import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink, normalizeLedgerEntries, calcSnapshot } from '../share.js';
 import { ResultsSection, ResultStatus } from './ResultStatus.js';
 import { useSharedView, SharedBanner } from './SharedView.js';
+import { useUndo, UndoBar } from './Undo.js';
 
 let searchTimer = null;
 
@@ -38,12 +39,15 @@ export function Stocks({ settings }) {
     const [suggestions, setSuggestions] = useState([]);
     const [showSugg, setShowSugg] = useState(false);
     const [searching, setSearching] = useState(false);
+    const [searched, setSearched] = useState(''); // query the current list answers
+    const [activeSugg, setActiveSugg] = useState(-1);
     // Progressive disclosure: market tools stay open until the first
     // calculation, then collapse; the user owns the toggle afterwards.
     const [toolsOpen, setToolsOpen] = useState(() => !loadLedgers().results.stocks);
     const [syncing, setSyncing] = useState(false);
     const [syncMsg, setSyncMsg] = useState('');
     const sv = useSharedView();
+    const undo = useUndo();
 
     // Shared view never writes the visitor's own ledger.
     function persist(next) {
@@ -60,15 +64,16 @@ export function Stocks({ settings }) {
     function onSymbolInput(value) {
         setQuoteSym(value);
         setShowSugg(true);
+        setActiveSugg(-1);
         clearTimeout(searchTimer);
-        if (!value.trim()) { setSuggestions([]); setSearching(false); return; }
+        if (!value.trim()) { setSuggestions([]); setSearching(false); setSearched(''); return; }
         setSearching(true);
         searchTimer = setTimeout(async () => {
             try {
                 const r = await searchIdx(value);
                 setSuggestions(r.items || []);
             } catch { setSuggestions([]); }
-            finally { setSearching(false); }
+            finally { setSearching(false); setSearched(value); }
         }, 300);
     }
 
@@ -76,6 +81,28 @@ export function Stocks({ settings }) {
         setQuoteSym(item.symbol);
         setSuggestions([]);
         setShowSugg(false);
+        setActiveSugg(-1);
+        setSearched('');
+    }
+
+    // Combobox keys (WAI-ARIA list autocomplete): arrows move the active
+    // option, Enter picks it, Escape closes the list and keeps the text.
+    function onSymbolKey(e) {
+        const open = showSugg && suggestions.length > 0;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!suggestions.length) return;
+            e.preventDefault();
+            setShowSugg(true);
+            const n = suggestions.length;
+            setActiveSugg(i => e.key === 'ArrowDown' ? (i + 1) % n : (i <= 0 ? n - 1 : i - 1));
+        } else if (e.key === 'Enter' && open && activeSugg >= 0) {
+            e.preventDefault();
+            pickSuggestion(suggestions[activeSugg]);
+        } else if (e.key === 'Escape' && open) {
+            e.preventDefault();
+            setShowSugg(false);
+            setActiveSugg(-1);
+        }
     }
 
     function targetIndex() {
@@ -133,14 +160,16 @@ export function Stocks({ settings }) {
         persist(next);
     }
     function addRow(){
-        const next = [...entries, { symbol:'BBCA.JK', date:new Date().toISOString().slice(0,10), installment_amount:700, new_share_purchases:200, dividends:0, dividend_yield:null, current_value:1000 }];
+        const next = [...entries, { symbol:'BBCA.JK', date:todayIso(), installment_amount:700, new_share_purchases:200, dividends:0, dividend_yield:null, current_value:1000 }];
         setEntries(next);
         persist(next);
     }
     function rm(idx){
+        const prev = entries;
         const next = entries.filter((_,i)=>i!==idx);
         setEntries(next);
         persist(next);
+        undo.offer(t(locale, 'undo.rowRemoved'), () => { setEntries(prev); persist(prev); });
     }
     function loadSample(){
         const next = SAMPLE_STOCKS.map(e => ({ ...e }));
@@ -163,12 +192,22 @@ export function Stocks({ settings }) {
     // and invalidate the calculated snapshot so the dashboard flags edits.
     // Importing is an explicit act on the visitor's own ledger.
     function importRows(rows) {
+        const before = loadLedgers();
+        const prevRows = before.stocks;
+        const prevResult = before.results.stocks;
         sv.leave();
         setEntries(rows);
         saveEntries('stocks', rows);
         const ledgers = loadLedgers();
         ledgers.results.stocks = null;
         saveLedgers(ledgers);
+        undo.offer(t(locale, 'undo.imported', { rows: rows.length }), () => {
+            const l = loadLedgers();
+            l.stocks = prevRows;
+            l.results.stocks = prevResult;
+            saveLedgers(l);
+            setEntries(prevRows); setResult(prevResult);
+        });
     }
     function applyDividendFocus(symbol, yieldPct) {
         const idx = targetIndex();
@@ -250,23 +289,30 @@ export function Stocks({ settings }) {
                 <div style="position:relative">
                     <label>${t(locale, 'form.stockCode')}
                         <input value=${quoteSym}
+                            role="combobox" aria-autocomplete="list" aria-controls="stock-suggest"
+                            aria-expanded=${showSugg && suggestions.length > 0}
+                            aria-activedescendant=${showSugg && activeSugg >= 0 ? `stock-opt-${activeSugg}` : null}
                             onInput=${e=>onSymbolInput(e.target.value)}
+                            onKeyDown=${onSymbolKey}
                             onFocus=${()=>setShowSugg(true)}
-                            onBlur=${()=>setTimeout(()=>setShowSugg(false), 120)}
+                            onBlur=${()=>setTimeout(()=>{ setShowSugg(false); setActiveSugg(-1); }, 120)}
                             placeholder=${t(locale, 'market.searchPlaceholder')}
                             autocomplete="off" style="width:100%" />
                     </label>
-                    ${showSugg && suggestions.length > 0 && html`<ul class="suggest-list">
-                        ${suggestions.map(s => html`<li onMouseDown=${e=>{e.preventDefault(); pickSuggestion(s);}}>
+                    <ul id="stock-suggest" class="suggest-list" role="listbox" aria-label=${t(locale, 'form.stockCode')} hidden=${!(showSugg && suggestions.length > 0)}>
+                        ${suggestions.map((s, i) => html`<li id=${`stock-opt-${i}`} role="option" aria-selected=${i === activeSugg} class=${i === activeSugg ? 'active' : null}
+                            onMouseEnter=${() => setActiveSugg(i)}
+                            onMouseDown=${e=>{e.preventDefault(); pickSuggestion(s);}}>
                             <span style="font-family:monospace; font-weight:600">${show(s.symbol)}</span>
                             <span class="muted"> ${s.name}</span>
                         </li>`)}
-                    </ul>`}
-                    ${searching && html`<p class="muted" style="font-size:var(--fs-sm); margin:2px 0 0">${t(locale, 'market.searching')}</p>`}
+                    </ul>
+                    <p class="muted" role="status" style="font-size:var(--fs-sm); margin:2px 0 0">${searching ? t(locale, 'market.searching')
+                        : showSugg && searched && searched === quoteSym && !suggestions.length ? t(locale, 'market.noMatches') : ''}</p>
                 </div>
                 <label>${t(locale, 'market.targetLedgerRow')}
                     <select value=${targetIndex()} onChange=${e=>setTargetRow(Number(e.target.value))} style="width:100%">
-                        ${entries.map((e, i) => html`<option value=${i}>${t(locale, 'market.row')} ${i + 1}${e.date ? ` (${e.date})` : ''}</option>`)}
+                        ${entries.map((e, i) => html`<option value=${i}>${t(locale, 'market.row')} ${i + 1}${e.date ? ` (${formatDate(e.date, locale)})` : ''}</option>`)}
                     </select>
                 </label>
             </div>
@@ -296,7 +342,7 @@ export function Stocks({ settings }) {
                     <label>${t(locale, 'form.date')} <input type="date" value=${e.date} onInput=${ev=>upd(idx,'date',ev.target.value)} /></label>
                     <label>${t(locale, 'form.installmentAmount')} <${AmountInput} locale=${locale} value=${e.installment_amount} onInput=${ev=>upd(idx,'installment_amount',ev.target.value)} /></label>
                     <label class="ledger-row__key">${t(locale, 'form.currentValue')} <${AmountInput} locale=${locale} value=${e.current_value} onInput=${ev=>upd(idx,'current_value',ev.target.value)} /></label>
-                    <label>${t(locale, 'form.sharesHeld')} <${InfoTip} locale=${locale} tipKey="glossary.sharesHeld" /> <${AmountInput} locale=${locale} value=${e.shares ?? ''} onInput=${ev=>upd(idx,'shares',ev.target.value)} /></label>
+                    <label for=${`st-shares-${idx}`}>${t(locale, 'form.sharesHeld')} <${InfoTip} locale=${locale} tipKey="glossary.sharesHeld" /> <${AmountInput} id=${`st-shares-${idx}`} locale=${locale} value=${e.shares ?? ''} onInput=${ev=>upd(idx,'shares',ev.target.value)} /></label>
                     <label>${t(locale, 'form.newSharePurchases')} <${AmountInput} locale=${locale} value=${e.new_share_purchases} onInput=${ev=>upd(idx,'new_share_purchases',ev.target.value)} /></label>
                     <label>${t(locale, 'form.dividends')} <${AmountInput} locale=${locale} value=${e.dividends} onInput=${ev=>upd(idx,'dividends',ev.target.value)} /></label>
                     <label>${t(locale, 'column.dividendYield')} (%) <input type="number" step="0.01" value=${e.dividend_yield??''} onInput=${ev=>upd(idx,'dividend_yield',ev.target.value?ev.target.value:null)} /></label>
@@ -329,6 +375,7 @@ export function Stocks({ settings }) {
         </${ResultsSection}>`}
         <${DividendFocus} settings=${settings} onApply=${applyDividendFocus} />
         ${(result || lastQuote) && html`<${PriceHistory} symbol=${quoteSym} settings=${settings} />`}
+        <${UndoBar} undo=${undo} locale=${locale} />
         <${LedgerIo} asset="stocks" entries=${entries} locale=${locale} onImport=${importRows} />
         <${RelatedCalcs} current="stocks" settings=${settings} />
     </div>`;

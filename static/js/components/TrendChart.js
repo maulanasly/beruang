@@ -1,7 +1,7 @@
 import { html } from '../vendor/preact-htm-signals.js';
 import { useChartWidth } from '../chartWidth.js';
 import { t } from '../i18n.js';
-import { formatCurrency, formatAxis } from '../utils.js';
+import { formatCurrency, formatAxis, formatDate } from '../utils.js';
 
 // Zero-dependency SVG line chart: cumulative invested vs portfolio value.
 // Mirrors monthly-logs Chart.js canvas pattern (no npm).
@@ -38,7 +38,7 @@ export function TrendChart({ labels, invested, values, settings }) {
             <path d=${line(invested)} fill="none" style="stroke:var(--chart-blue)" stroke-width="2" />
             <path d=${line(values)} fill="none" style="stroke:var(--chart-orange)" stroke-width="2" />
             ${labels.map((l, i) => i % Math.ceil(labels.length / 6) === 0
-                ? html`<text x=${x(i)} y=${h - 8} font-size="9" text-anchor="middle" style="fill:var(--chart-tick)">${String(l).slice(2)}</text>`
+                ? html`<text x=${x(i)} y=${h - 8} font-size="9" text-anchor="middle" style="fill:var(--chart-tick)">${formatDate(l, locale, { month: 'short', year: '2-digit' })}</text>`
                 : '')}
         </svg>
         <div class="muted chart-legend">

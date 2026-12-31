@@ -100,11 +100,17 @@ function latestCloseOnOrBefore(points, date) {
     return latest;
 }
 
-/** Normalize portfolio values + index closes to 100 at first portfolio date. */
+/**
+ * Normalize portfolio values + index closes to 100 at the first common date.
+ * Portfolio dates before the index window are dropped (a short period on an
+ * older portfolio compares the overlapping part instead of failing).
+ */
 export function buildComparison(labels, values, indexPoints) {
+    if (!Array.isArray(indexPoints) || !indexPoints.length) return null;
+    const firstIndexDate = String(indexPoints[0].date);
     const dates = (labels || []).map((date, i) => ({ date: String(date), value: Number(values?.[i]) }))
-        .filter(p => p.value > 0 && p.date);
-    if (dates.length < 2 || !Array.isArray(indexPoints) || !indexPoints.length) return null;
+        .filter(p => p.value > 0 && p.date && p.date >= firstIndexDate);
+    if (dates.length < 2) return null;
     const baseIndex = latestCloseOnOrBefore(indexPoints, dates[0].date);
     if (baseIndex == null) return null;
     const series = dates.map(p => ({

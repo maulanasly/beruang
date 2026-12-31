@@ -1,14 +1,15 @@
 import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
-import { loadLedgers, RESTORED_EVENT } from '../store.js';
+import { loadLedgers, saveLedgers, isSampleLedgers, emptyLedgers, RESTORED_EVENT } from '../store.js';
 import { followLink, localize } from '../router.js';
 import { calcSnapshot } from '../share.js';
-import { formatCurrency, formatPercent, formatRate } from '../utils.js';
+import { formatCurrency, formatPercent, formatRate, todayIso, formatDate } from '../utils.js';
 import { t } from '../i18n.js';
 import { InfoTip } from './InfoTip.js';
 import { buildMonthlyReturns, portfolioTwr } from '../finance.js';
 import { buildPortfolioInterest } from '../depositInterest.js';
 import { GoalsPanel } from './GoalsPanel.js';
 import { PortfolioIo } from './PortfolioIo.js';
+import { useUndo, UndoBar } from './Undo.js';
 import { TrendChart } from './TrendChart.js';
 import { DonutChart } from './DonutChart.js';
 import { MonthlyReturnsTable } from './MonthlyReturnsTable.js';
@@ -38,6 +39,7 @@ function sumField(rows, ...fields) {
 
 export function Overview({ settings }) {
     const [ledgers, setLedgers] = useState(loadLedgers());
+    const undo = useUndo();
     useEffect(() => {
         const h = () => setLedgers(loadLedgers());
         window.addEventListener('storage', h);
@@ -106,7 +108,7 @@ export function Overview({ settings }) {
     let tdInterest = null;
     if (tdLedger && tdSummary && typeof tdSummary.monthly_rate === 'number') {
         const port = buildPortfolioInterest(tdLedger, tdSummary.monthly_rate, settings.taxRate ?? 0.2);
-        const currentMonth = new Date().toISOString().slice(0, 7);
+        const currentMonth = todayIso().slice(0, 7);
         const next12 = port.months.filter(m => m.month >= currentMonth).slice(0, 12);
         tdInterest = {
             month: Number(lastRow(tdLedger)?.prorated_interest) || 0,
@@ -171,6 +173,18 @@ export function Overview({ settings }) {
         window.location.reload();
     }
 
+    // Clearing the sample keeps an undo (raw stored string, may be absent).
+    function clearSample() {
+        const before = localStorage.getItem('beruang.ledgers');
+        saveLedgers(emptyLedgers(ledgers['term-deposits']?.apy ?? 0.06));
+        setLedgers(loadLedgers());
+        undo.offer(t(locale, 'overview.sampleCleared'), () => {
+            if (before == null) localStorage.removeItem('beruang.ledgers'); else localStorage.setItem('beruang.ledgers', before);
+            setLedgers(loadLedgers());
+        });
+    }
+    const sample = isSampleLedgers(ledgers);
+
     const hasData = total > 0 || totalInv > 0;
     if (!hasData) {
         return html`<div>
@@ -183,12 +197,13 @@ export function Overview({ settings }) {
                 </p>
                 <p class="muted" style="font-size:var(--fs-sm)">${t(locale, 'overview.emptyHint')}</p>
             </div>
+            <${UndoBar} undo=${undo} locale=${locale} />
             <${PortfolioIo} settings=${settings} />
         </div>`;
     }
 
     const provenance = [
-        dates.length ? t(locale, 'overview.dataWindow', { from: dates[0], to: dates[dates.length - 1] }) : null,
+        dates.length ? t(locale, 'overview.dataWindow', { from: formatDate(dates[0], locale), to: formatDate(dates[dates.length - 1], locale) }) : null,
         latestCalc ? t(locale, 'overview.calculatedAt', { time: new Date(latestCalc).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) }) : null,
         estimatedAny ? t(locale, 'overview.estimated') : null,
         editedAny ? editedText : null,
@@ -206,6 +221,10 @@ export function Overview({ settings }) {
         <div class="card">
             <h1 style="font-size:var(--fs-xl); margin:0 0 4px">${t(locale, 'nav.portfolio')}</h1>
             <p class="muted">${t(locale, 'overview.subtitle')}</p>
+            ${sample && html`<div class="attention-panel" role="note">
+                <div><strong>${t(locale, 'overview.sampleTitle')}</strong> <span class="muted">${t(locale, 'overview.sampleBody')}</span></div>
+                <div class="attention-panel__actions"><button class="btn-ghost btn-sm" onClick=${clearSample}>${t(locale, 'overview.sampleClear')}</button></div>
+            </div>`}
             ${provenance && html`<p class="muted" style="font-size:var(--fs-sm)">${provenance}</p>`}
             ${attention.length > 0 && html`<div class="attention-panel" role="status">
                 <div>

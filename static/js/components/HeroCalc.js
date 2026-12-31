@@ -1,6 +1,6 @@
 import { html, useState } from '../vendor/preact-htm-signals.js';
 import { calculateReturns } from '../api.js';
-import { formatRate, errorMessage } from '../utils.js';
+import { formatRate, errorMessage, todayIso } from '../utils.js';
 import { t } from '../i18n.js';
 import { AmountInput } from './AmountInput.js';
 import { navigate } from '../router.js';
@@ -8,7 +8,7 @@ import { encodeShareState } from '../share.js';
 
 function monthDate(base, back) {
     const d = new Date(base.getFullYear(), base.getMonth() - back, 28);
-    return d.toISOString().slice(0, 10);
+    return todayIso(d);
 }
 
 // Interactive hero demo: 3 inputs → real XIRR from the API → deep link

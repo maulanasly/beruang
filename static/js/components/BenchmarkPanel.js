@@ -3,9 +3,20 @@ import { useChartWidth } from '../chartWidth.js';
 import { t } from '../i18n.js';
 import { fetchIndexHistory } from '../api.js';
 import { buildComparison } from '../finance.js';
+import { formatDate } from '../utils.js';
 
 const PERIOD_KEYS = { '1mo': 'benchmark.period1mo', '3mo': 'benchmark.period3mo', '6mo': 'benchmark.period6mo', '1y': 'benchmark.period1y', '5y': 'benchmark.period5y' };
 const PERIODS = ['1mo', '3mo', '6mo', '1y', '5y'];
+const PERIOD_MONTHS = { '1mo': 1, '3mo': 3, '6mo': 6, '1y': 12, '5y': 60 };
+
+/** Shortest period that covers the whole ledger (5y at most). */
+function coveringPeriod(firstDate) {
+    const m = /^(\d{4})-(\d{2})/.exec(String(firstDate ?? ''));
+    if (!m) return '1y';
+    const now = new Date();
+    const months = (now.getFullYear() - Number(m[1])) * 12 + (now.getMonth() + 1 - Number(m[2]));
+    return PERIODS.find(p => PERIOD_MONTHS[p] > months) || '5y';
+}
 
 export function BenchmarkPanel({ labels, values, settings }) {
     const chartW = useChartWidth();
@@ -16,7 +27,7 @@ export function BenchmarkPanel({ labels, values, settings }) {
         { value: '^JKLQ45', label: t(locale, 'benchmark.lq45') },
     ];
     const [symbol, setSymbol] = useState('^JKSE');
-    const [period, setPeriod] = useState('1y');
+    const [period, setPeriod] = useState(() => coveringPeriod(labels?.[0]));
     const [comp, setComp] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -54,7 +65,7 @@ export function BenchmarkPanel({ labels, values, settings }) {
             <path d=${line(comp.portfolio)} fill="none" style="stroke:var(--chart-blue)" stroke-width="2" />
             <path d=${line(comp.index)} fill="none" style="stroke:var(--chart-purple)" stroke-width="2" stroke-dasharray="5 3" />
             ${comp.labels.map((l, i) => i % Math.ceil(comp.labels.length / 6) === 0
-                ? html`<text x=${x(i)} y=${h - 8} font-size="9" text-anchor="middle" style="fill:var(--chart-tick)">${String(l).slice(2)}</text>` : '')}
+                ? html`<text x=${x(i)} y=${h - 8} font-size="9" text-anchor="middle" style="fill:var(--chart-tick)">${formatDate(l, locale, { month: 'short', year: '2-digit' })}</text>` : '')}
         </svg>
         <div class="muted chart-legend">
             <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-blue)"></span>${t(locale, 'benchmark.portfolioSeries')}</span> <span class="legend-item"><span class="legend-swatch legend-swatch--dashed" style="color:var(--chart-purple)"></span>${t(locale, 'benchmark.indexSeries')}</span>
@@ -71,7 +82,7 @@ export function BenchmarkPanel({ labels, values, settings }) {
                     ${INDEXES.map(o => html`<option value=${o.value}>${o.label}</option>`)}
                 </select>
             </label>
-            <select value=${period} onChange=${e => setPeriod(e.target.value)} style="width:auto" aria-label=${t(locale, 'benchmark.indexSelect')}>
+            <select value=${period} onChange=${e => setPeriod(e.target.value)} style="width:auto" aria-label=${t(locale, 'benchmark.periodSelect')}>
                 ${PERIODS.map(p => html`<option value=${p}>${t(locale, PERIOD_KEYS[p])}</option>`)}
             </select>
             <button class="btn-ghost btn-sm" onClick=${load} disabled=${loading}>${loading ? t(locale, 'benchmark.loading') : t(locale, 'ui.compare')}</button>

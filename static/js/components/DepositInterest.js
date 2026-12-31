@@ -1,6 +1,6 @@
 import { html, useState } from '../vendor/preact-htm-signals.js';
 import { t } from '../i18n.js';
-import { formatCurrency } from '../utils.js';
+import { formatCurrency, todayIso } from '../utils.js';
 import { MiniBars } from './HomeVisuals.js';
 import { buildPortfolioInterest, buildRolloverProjection, applyTax, portfolioToCsv, downloadScheduleCsv } from '../depositInterest.js';
 
@@ -24,7 +24,7 @@ export function DepositInterestView({ ledger, summary, monthlyRate, apy, taxRate
 
     const portfolio = buildPortfolioInterest(rows, monthlyRate, taxRate);
     const rollover = buildRolloverProjection(rows, apy, monthlyRate, cycles, taxRate);
-    const currentMonth = new Date().toISOString().slice(0, 7);
+    const currentMonth = todayIso().slice(0, 7);
     const next12 = portfolio.months.filter(m => m.month >= currentMonth).slice(0, 12);
     const next12Net = next12.reduce((s, m) => s + m.net, 0);
     const latest = rows[rows.length - 1];

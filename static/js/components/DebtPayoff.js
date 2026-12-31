@@ -108,7 +108,8 @@ export function DebtPayoff({ settings }) {
         const saved = result.interest_saved_avalanche;
         const months = result.months_saved_avalanche;
         if (saved <= 0 && months <= 0) {
-            return { tone: 'var(--chart-orange)', text: t(locale, 'debt.verdictTie'), sub: t(locale, 'debt.method') };
+            // A tie is neutral information, not a warning.
+            return { tone: 'var(--ink)', border: 'var(--hairline-strong)', text: t(locale, 'debt.verdictTie'), sub: t(locale, 'debt.method') };
         }
         // Name only the gains that exist: never "0 bulan" or "-2 bulan".
         const amount = formatCompactCurrency(saved, locale, currency);
@@ -191,7 +192,7 @@ export function DebtPayoff({ settings }) {
         ${result && html`<div data-results class="results-anchor" aria-labelledby="results-heading">
             <h2 id="results-heading" class="results-heading" tabindex="-1">${t(locale, 'results.title')}</h2>
             <${ResultStatus} locale=${locale} stale=${stale} />
-            ${v && html`<div class="card" style=${`border-left:4px solid ${v.tone}`}>
+            ${v && html`<div class="card" style=${`border-left:4px solid ${v.border || v.tone}`}>
                 <div class="amount" style=${`font-size:var(--fs-lg); color:${v.tone}`}>${v.text}</div>
                 <div class="muted" style="font-size:var(--fs-sm); margin-top:4px">${v.sub}</div>
             </div>`}

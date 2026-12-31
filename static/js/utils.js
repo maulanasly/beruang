@@ -110,3 +110,12 @@ export function errorMessage(e, locale = 'id-ID') {
     // already translated.
     return e instanceof TypeError ? t(locale, 'error.network') : (e?.message || t(locale, 'error.requestFailed'));
 }
+
+/**
+ * Today's date as "YYYY-MM-DD" in the user's own time zone. new Date()
+ * .toISOString() is UTC, which is still "yesterday" in Jakarta until 07:00.
+ */
+export function todayIso(d = new Date()) {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
