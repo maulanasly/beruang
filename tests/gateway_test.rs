@@ -1188,6 +1188,8 @@ async fn debt_payoff_comparison_matches_model() {
              "rate_kind": "effective", "tenor_months": 0.0, "min_payment": 1000000.0},
             {"name": "Motor", "balance": 20000000.0, "annual_rate": 0.08,
              "rate_kind": "flat", "tenor_months": 24.0, "min_payment": 0.0},
+            {"name": "Mobil", "balance": 50000000.0, "rate_kind": "installment",
+             "tenor_months": 30, "min_payment": 2000000.0, "accepts_extra": false},
         ],
     })
     .to_string();
@@ -1206,8 +1208,11 @@ async fn debt_payoff_comparison_matches_model() {
     assert_eq!(response.status(), StatusCode::OK);
     let body = response_body_json(response).await;
     assert!(body["interest_saved_avalanche"].as_f64().unwrap() >= 0.0);
+    assert_eq!(body["minimum_only"]["total_months"], 30);
     for plan in ["avalanche", "snowball"] {
-        assert_eq!(body[plan]["debts"].as_array().unwrap().len(), 2);
+        assert_eq!(body[plan]["debts"].as_array().unwrap().len(), 3);
+        assert_eq!(body[plan]["focus_order"], serde_json::json!([0, 1]));
+        assert_eq!(body[plan]["debts"][2]["payoff_month"], 30);
         let sched = body[plan]["schedule"].as_array().unwrap();
         assert!(sched.last().unwrap().as_f64().unwrap().abs() < 0.01);
     }
