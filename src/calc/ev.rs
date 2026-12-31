@@ -2,8 +2,19 @@ use serde::{Deserialize, Serialize};
 
 use super::error::CalcError;
 
-/// Ownership horizon the month-by-month simulation runs over (15 years).
-pub const HORIZON_MONTHS: u32 = 180;
+/// Longest (and, when `own_years` is absent, the default) ownership period.
+pub const MAX_YEARS: u32 = 15;
+
+/// Average used-price drops in percent of the new price: (first year, each
+/// later year). Harian Kompas used-car data, June 2026.
+const RESALE_DROP_ICE: (f64, f64) = (14.5, 4.7);
+const RESALE_DROP_EV: (f64, f64) = (26.6, 8.4);
+/// The data covers young cars only; never estimate below this share.
+const RESALE_FLOOR_PCT: f64 = 10.0;
+
+fn default_years() -> f64 {
+    f64::from(MAX_YEARS)
+}
 
 fn default_bobot() -> f64 {
     1.0
@@ -59,6 +70,25 @@ pub struct EvComparisonInput {
     /// Battery capacity in kWh (0 = unknown; range figures are omitted).
     #[serde(default)]
     pub battery_kwh: f64,
+    /// Whole years until the car is sold (1 to 15).
+    #[serde(default = "default_years")]
+    pub own_years: f64,
+    /// Sale price at the end. `None` means 0, or the estimate below when
+    /// `estimate_resale` is set.
+    #[serde(default)]
+    pub resale_ice: Option<f64>,
+    #[serde(default)]
+    pub resale_ev: Option<f64>,
+    #[serde(default)]
+    pub estimate_resale: bool,
+    /// Share of the electricity drawn that never reaches the battery.
+    #[serde(default)]
+    pub charging_loss_pct: f64,
+    /// Share of charging done at public chargers, and their price.
+    #[serde(default)]
+    pub public_share_pct: f64,
+    #[serde(default)]
+    pub public_price_per_kwh: f64,
 }
 
 /// Which way the cumulative-cost race goes inside the horizon.
@@ -114,6 +144,14 @@ pub struct TaxEstimate {
     pub discount: f64,
 }
 
+/// What the car sells for at the end of the ownership period.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Resale {
+    pub value: f64,
+    /// `false` when the amount was given (or defaulted to 0).
+    pub estimated: bool,
+}
+
 /// JSON shape served by `POST /api/v1/ev/comparison`
 /// (UI route `/kalkulator/mobil-listrik`).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -140,8 +178,14 @@ pub struct EvComparison {
     /// `None` for `NeverWithinHorizon`).
     pub break_even_months: Option<u32>,
     pub horizon_months: u32,
+    /// Money spent over the period, before any resale.
     pub total_ice: f64,
     pub total_ev: f64,
+    pub resale_ice: Resale,
+    pub resale_ev: Resale,
+    /// Total minus resale: what owning the car really cost.
+    pub net_ice: f64,
+    pub net_ev: f64,
     pub breakdown_ice: CostBreakdown,
     pub breakdown_ev: CostBreakdown,
     pub cumulative: Vec<EvYearPoint>,
@@ -207,20 +251,21 @@ fn tax_estimate(
     }
 }
 
-fn is_tax_month(month: u32) -> bool {
-    month < HORIZON_MONTHS && month.is_multiple_of(12)
+fn resale(price: f64, given: Option<f64>, estimate: bool, drop: (f64, f64), years: u32) -> Resale {
+    let estimated = given.is_none() && estimate;
+    let left = (100.0 - drop.0 - drop.1 * f64::from(years - 1)).max(RESALE_FLOOR_PCT);
+    Resale {
+        value: given.unwrap_or(if estimated { price * left / 100.0 } else { 0.0 }),
+        estimated,
+    }
 }
 
-fn is_fee_month(month: u32) -> bool {
-    month > 0 && month < HORIZON_MONTHS && month.is_multiple_of(60)
-}
-
-/// Simulate cumulative ownership cost month by month over 15 years and
-/// report when (and which way) the petrol and EV totals cross.
+/// Simulate cumulative ownership cost month by month until the car is
+/// sold and report when (and which way) the petrol and EV spending cross.
 ///
 /// Annual tax is due at the start of every ownership year inside the
-/// horizon (months 0, 12, ... 168); the 5-yearly fee on each 5th
-/// anniversary (months 60, 120).
+/// period (months 0, 12, ...); the 5-yearly fee on each 5th anniversary.
+/// Nothing falls due in the month of the sale. Resale only enters `net_*`.
 pub fn ev_comparison(input: &EvComparisonInput) -> Result<EvComparison, CalcError> {
     let price_ice = require_amount(input.price_ice, "price_ice")?;
     let price_ev = require_amount(input.price_ev, "price_ev")?;
@@ -244,6 +289,24 @@ pub fn ev_comparison(input: &EvComparisonInput) -> Result<EvComparison, CalcErro
     let discount = require_range(input.ev_pkb_discount_pct, "ev_pkb_discount_pct", 0.0, 100.0)?;
     let battery = require_amount(input.battery_kwh, "battery_kwh")?;
 
+    let years = require_range(input.own_years, "own_years", 1.0, f64::from(MAX_YEARS))?;
+    if years.fract() != 0.0 {
+        return Err(CalcError::validation(
+            "own_years must be a whole number.".to_string(),
+        ));
+    }
+    let years = years as u32;
+    let horizon = years * 12;
+    let given_ice = optional_amount(input.resale_ice, "resale_ice")?;
+    let given_ev = optional_amount(input.resale_ev, "resale_ev")?;
+    let loss = require_range(input.charging_loss_pct, "charging_loss_pct", 0.0, 50.0)?;
+    let public = require_range(input.public_share_pct, "public_share_pct", 0.0, 100.0)?;
+    let public_price = if public > 0.0 {
+        require_positive(input.public_price_per_kwh, "public_price_per_kwh")?
+    } else {
+        0.0
+    };
+
     let tax_ice = tax_estimate(price_ice, njkb_ice, bobot_ice, rate, opsen, 0.0, manual_ice);
     let tax_ev = tax_estimate(
         price_ev, njkb_ev, bobot_ev, rate, opsen, discount, manual_ev,
@@ -252,7 +315,9 @@ pub fn ev_comparison(input: &EvComparisonInput) -> Result<EvComparison, CalcErro
     let tax_ev_y = tax_ev.per_year;
 
     let energy_ice = km / fuel_eff * fuel_price;
-    let energy_ev = km / 100.0 * ev_use * elec_price;
+    let avg_price = elec_price * (1.0 - public / 100.0) + public_price * public / 100.0;
+    let delivered = 1.0 - loss / 100.0;
+    let energy_ev = km / 100.0 * ev_use * avg_price / delivered;
     let monthly_ice = energy_ice + service_ice;
     let monthly_ev = energy_ev + service_ev;
     let upfront_delta = price_ev - price_ice;
@@ -260,8 +325,16 @@ pub fn ev_comparison(input: &EvComparisonInput) -> Result<EvComparison, CalcErro
 
     let lumps = |month: u32, tax: f64, fee: f64| -> (f64, f64) {
         (
-            if is_tax_month(month) { tax } else { 0.0 },
-            if is_fee_month(month) { fee } else { 0.0 },
+            if month < horizon && month.is_multiple_of(12) {
+                tax
+            } else {
+                0.0
+            },
+            if month > 0 && month < horizon && month.is_multiple_of(60) {
+                fee
+            } else {
+                0.0
+            },
         )
     };
 
@@ -279,7 +352,7 @@ pub fn ev_comparison(input: &EvComparisonInput) -> Result<EvComparison, CalcErro
         cum_ev,
     }];
 
-    for month in 1..=HORIZON_MONTHS {
+    for month in 1..=horizon {
         let (ti, fi) = lumps(month, tax_ice_y, fee_ice);
         let (te, fe) = lumps(month, tax_ev_y, fee_ev);
         tax_paid_ice += ti;
@@ -310,7 +383,7 @@ pub fn ev_comparison(input: &EvComparisonInput) -> Result<EvComparison, CalcErro
         (false, None) => (EvOutcome::NeverWithinHorizon, None),
     };
 
-    let months = f64::from(HORIZON_MONTHS);
+    let months = f64::from(horizon);
     let breakdown = |purchase: f64, energy: f64, service: f64, tax: f64, fee: f64| {
         let (e, s) = (energy * months, service * months);
         CostBreakdown {
@@ -326,10 +399,28 @@ pub fn ev_comparison(input: &EvComparisonInput) -> Result<EvComparison, CalcErro
     };
 
     let (range_km, full_charge_cost) = if battery > 0.0 {
-        (Some(battery / ev_use * 100.0), Some(battery * elec_price))
+        (
+            Some(battery / ev_use * 100.0),
+            Some(battery * elec_price / delivered),
+        )
     } else {
         (None, None)
     };
+
+    let resale_ice = resale(
+        price_ice,
+        given_ice,
+        input.estimate_resale,
+        RESALE_DROP_ICE,
+        years,
+    );
+    let resale_ev = resale(
+        price_ev,
+        given_ev,
+        input.estimate_resale,
+        RESALE_DROP_EV,
+        years,
+    );
 
     Ok(EvComparison {
         upfront_delta,
@@ -345,9 +436,13 @@ pub fn ev_comparison(input: &EvComparisonInput) -> Result<EvComparison, CalcErro
         full_charge_cost,
         outcome,
         break_even_months,
-        horizon_months: HORIZON_MONTHS,
+        horizon_months: horizon,
         total_ice: cum_ice,
         total_ev: cum_ev,
+        net_ice: cum_ice - resale_ice.value,
+        net_ev: cum_ev - resale_ev.value,
+        resale_ice,
+        resale_ev,
         breakdown_ice: breakdown(
             price_ice,
             energy_ice,
@@ -362,7 +457,7 @@ pub fn ev_comparison(input: &EvComparisonInput) -> Result<EvComparison, CalcErro
 
 #[cfg(test)]
 mod tests {
-    use super::{ev_comparison, EvComparisonInput, EvOutcome, HORIZON_MONTHS};
+    use super::{ev_comparison, EvComparisonInput, EvOutcome};
 
     fn typical() -> EvComparisonInput {
         EvComparisonInput {
@@ -387,6 +482,13 @@ mod tests {
             opsen_pct: 0.0,
             ev_pkb_discount_pct: 0.0,
             battery_kwh: 0.0,
+            own_years: 15.0,
+            resale_ice: None,
+            resale_ev: None,
+            estimate_resale: false,
+            charging_loss_pct: 0.0,
+            public_share_pct: 0.0,
+            public_price_per_kwh: 0.0,
         }
     }
 
@@ -414,7 +516,7 @@ mod tests {
             Some((50_000_000.0_f64 / (ice - ev)).ceil() as u32)
         );
         assert_eq!(out.cumulative.len(), 16);
-        assert_eq!(out.horizon_months, HORIZON_MONTHS);
+        assert_eq!(out.horizon_months, 180);
         assert_eq!(out.range_km, None);
     }
 
@@ -568,6 +670,53 @@ mod tests {
     }
 
     #[test]
+    fn sale_after_five_years_counts_resale() {
+        let mut input = typical();
+        input.own_years = 5.0;
+        input.estimate_resale = true;
+        input.tax_ice_per_year = Some(1_000_000.0);
+        input.five_year_fee_ice = 300_000.0;
+        let out = ev_comparison(&input).unwrap();
+        assert_eq!(out.horizon_months, 60);
+        assert_eq!(out.cumulative.len(), 6);
+        // Sold at month 60: five taxes, and no plate renewal.
+        assert_eq!(out.breakdown_ice.yearly_tax, 5_000_000.0);
+        assert_eq!(out.breakdown_ice.five_year_fee, 0.0);
+        // 100 - 14.5 - 4*4.7 = 66.7%; 100 - 26.6 - 4*8.4 = 39.8%.
+        assert!((out.resale_ice.value - 250_000_000.0 * 0.667).abs() < 1e-3);
+        assert!((out.resale_ev.value - 300_000_000.0 * 0.398).abs() < 1e-3);
+        assert!((out.net_ev - (out.total_ev - out.resale_ev.value)).abs() < 1e-6);
+        // The EV has spent less by then, yet costs more once both are sold.
+        assert!(out.total_ev < out.total_ice);
+        assert!(out.net_ev > out.net_ice);
+        // Given amounts win, zero included.
+        input.resale_ev = Some(0.0);
+        let out = ev_comparison(&input).unwrap();
+        assert_eq!(out.resale_ev.value, 0.0);
+        assert!(!out.resale_ev.estimated);
+        // Old EVs stop at the floor instead of going negative.
+        input.own_years = 15.0;
+        input.resale_ev = None;
+        let out = ev_comparison(&input).unwrap();
+        assert!((out.resale_ev.value - 30_000_000.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn charging_mix_and_loss_raise_energy_cost() {
+        let mut input = typical();
+        input.battery_kwh = 44.0;
+        input.charging_loss_pct = 12.0;
+        input.public_share_pct = 25.0;
+        input.public_price_per_kwh = 2_444.0;
+        let out = ev_comparison(&input).unwrap();
+        // 225 kWh used, /0.88 drawn, at 0.75*1444 + 0.25*2444 = 1694.
+        let energy = 225.0 / 0.88 * 1_694.0;
+        assert!((out.breakdown_ev.energy_per_month - energy).abs() < 1e-6);
+        // A full charge at home draws 44/0.88 = 50 kWh.
+        assert!((out.full_charge_cost.unwrap() - 72_200.0).abs() < 1e-6);
+    }
+
+    #[test]
     fn old_payloads_parse_and_keep_results() {
         // Pre-tax link: no tax fields at all -> tax 0.
         let json = r#"{"price_ice": 1, "price_ev": 2, "km_per_month": 1,
@@ -578,6 +727,9 @@ mod tests {
         let out = ev_comparison(&input).unwrap();
         assert_eq!(out.tax_ice.per_year, 0.0);
         assert_eq!(input.bobot_ev, 1.0);
+        // No ownership fields: 15 years and nothing back from a sale.
+        assert_eq!(out.horizon_months, 180);
+        assert_eq!(out.net_ev, out.total_ev);
         // v0.8.0 link: manual yearly tax numbers -> used as overrides.
         let json = r#"{"price_ice": 1, "price_ev": 2, "km_per_month": 1,
             "fuel_price_per_liter": 1, "fuel_km_per_liter": 1,
@@ -604,6 +756,12 @@ mod tests {
             |i| i.bobot_ice = 0.5,
             |i| i.njkb_ev = Some(-5.0),
             |i| i.battery_kwh = -1.0,
+            |i| i.own_years = 0.0,
+            |i| i.own_years = 16.0,
+            |i| i.own_years = 2.5,
+            |i| i.resale_ev = Some(-1.0),
+            |i| i.charging_loss_pct = 60.0,
+            |i| i.public_share_pct = 20.0, // without a public price
         ];
         for mutate in cases {
             let mut input = typical();

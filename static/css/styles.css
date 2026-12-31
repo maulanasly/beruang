@@ -293,3 +293,9 @@ ul.debt-order{list-style:none;padding-left:0}
 .debt-order li{padding:6px 0;border-bottom:1px solid var(--hairline)}
 .debt-order li:last-child{border-bottom:0}
 .debt-order li>span{display:block}
+/* Four columns must fit a phone, or the difference column is hidden. */
+@media(max-width:560px){
+.ev-table table{min-width:0}
+.ev-table th,.ev-table td{padding-left:4px;padding-right:4px;font-size:.6875rem!important;letter-spacing:0;white-space:normal}
+.ev-table td.num,.ev-table th.num{font-family:inherit;font-variant-numeric:tabular-nums}
+}
