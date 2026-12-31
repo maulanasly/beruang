@@ -16,12 +16,13 @@ import { NetWorthChart } from './NetWorthChart.js';
 // Rate fields are entered as percent (7 = 7%) and converted to fractions
 // for the wire. Legacy share links (fractions, no marker) are migrated.
 const RATE_FIELDS = [
-    'mortgage_rate_annual',
+    'mortgage_rate_annual', 'floating_rate_annual',
     'home_appreciation_annual', 'rent_growth_annual', 'other_growth_annual',
     'invest_return_annual', 'selling_cost_rate',
 ];
 
-// API payload keys (14). Wealth-layer defaults match the backend, so
+// API payload keys sent as plain numbers; the closing-cost estimate and the
+// fixed/floating pair are added in onCompare. Wealth-layer defaults match the backend, so
 // payloads and share links saved before they existed keep working.
 const API_FIELDS = [
     'house_price', 'down_payment', 'mortgage_rate_annual', 'tenor_years',
@@ -36,6 +37,8 @@ const LABELS = {
     down_payment: 'rentbuy.downPayment',
     mortgage_rate_annual: 'rentbuy.mortgageRate',
     tenor_years: 'rentbuy.tenorYears',
+    fixed_years: 'rentbuy.fixedYears',
+    floating_rate_annual: 'rentbuy.floatingRate',
     rent_per_month: 'rentbuy.rentPerMonth',
     other_buy_costs_per_month: 'rentbuy.otherBuyCosts',
     home_appreciation_annual: 'rentbuy.appreciation',
@@ -50,24 +53,31 @@ const LABELS = {
 
 // Input groups, each a similar category. Down payment renders custom
 // (amount/percent toggle) wherever its group maps it.
-const GROUP_FINANCING = ['house_price', 'down_payment', 'mortgage_rate_annual', 'tenor_years', 'closing_costs', 'selling_cost_rate', 'gross_monthly_income'];
+const GROUP_FINANCING = ['house_price', 'down_payment', 'closing_costs', 'selling_cost_rate', 'tenor_years', 'mortgage_rate_annual', 'fixed_years', 'floating_rate_annual'];
 const GROUP_MONTHLY = ['rent_per_month', 'other_buy_costs_per_month', 'rent_growth_annual', 'other_growth_annual'];
-const GROUP_MARKET = ['home_appreciation_annual', 'invest_return_annual', 'wait_years'];
+const GROUP_MARKET = ['home_appreciation_annual', 'invest_return_annual', 'wait_years', 'gross_monthly_income'];
 
+// Blank closing_costs = estimate; blank fixed_years = one rate until paid
+// off. The rates follow published December 2026 offers: about 5% fixed for
+// 3 years, then BCA's 11% floating (other banks are nearer 13%).
 const FORM_DEFAULTS = {
     house_price: 800000000, down_payment: 160000000,
     dp_mode: 'amount', dp_percent: 20,
-    mortgage_rate_annual: 7, tenor_years: 20,
+    mortgage_rate_annual: 5, tenor_years: 20,
+    fixed_years: 3, floating_rate_annual: 11,
     rent_per_month: 3000000, other_buy_costs_per_month: 500000,
     home_appreciation_annual: 4, rent_growth_annual: 3,
     other_growth_annual: 3, invest_return_annual: 8,
-    closing_costs: 0, selling_cost_rate: 5,
+    closing_costs: '', selling_cost_rate: 5,
     wait_years: 0, gross_monthly_income: 0,
 };
 
 // Same scenario at US price levels, so a USD form doesn't open on an
-// 800-million-dollar house.
-const USD_AMOUNTS = { house_price: 400000, down_payment: 80000, rent_per_month: 1800, other_buy_costs_per_month: 400 };
+// 800-million-dollar house. US mortgages are fixed until paid off.
+const USD_AMOUNTS = {
+    house_price: 400000, down_payment: 80000, rent_per_month: 1800, other_buy_costs_per_month: 400,
+    mortgage_rate_annual: 7, fixed_years: '', floating_rate_annual: '',
+};
 const defaultsFor = (currency) => (currency === 'USD' ? { ...FORM_DEFAULTS, ...USD_AMOUNTS } : { ...FORM_DEFAULTS });
 
 // Percent-mode presets. A custom value arriving via a share link is kept
@@ -76,6 +86,10 @@ const DP_PRESETS = [20, 30, 40, 50, 70];
 
 const BUY_COLOR = 'var(--chart-blue)';
 const RENT_COLOR = 'var(--chart-orange)';
+
+const isBlank = (v) => v === '' || v == null;
+// The floating rate only matters when the fixed period ends before the loan.
+const hasFloating = (f) => !isBlank(f.fixed_years) && !(Number(f.fixed_years) >= Number(f.tenor_years));
 
 // Effective down-payment rupiah for either entry mode.
 function dpEffective(f) {
@@ -87,8 +101,10 @@ function dpEffective(f) {
 
 // Shared-state restore: new links carry percent rates with a marker;
 // legacy links carry fractions and get ×100 on the rate fields.
+// Links from before the estimate and floating rate keep their old result:
+// no closing costs unless given, one rate throughout.
 function migrateShared(inputs) {
-    const out = { ...FORM_DEFAULTS, ...inputs };
+    const out = { ...FORM_DEFAULTS, closing_costs: 0, fixed_years: '', floating_rate_annual: '', ...inputs };
     if (inputs.rates_pct !== 1) {
         // Only keys the link actually carried are fractions; defaults that
         // filled the gaps are already percent (5 must not become 500).
@@ -104,13 +120,14 @@ const RULES = [
     { key: 'house_price', label: 'rentbuy.housePrice', min: 0, gt: true },
     { key: 'mortgage_rate_annual', label: 'rentbuy.mortgageRate', min: 0, max: 100 },
     { key: 'tenor_years', label: 'rentbuy.tenorYears', min: 1, max: 30, int: true },
+    { key: 'fixed_years', label: 'rentbuy.fixedYears', min: 1, max: 30, int: true, optional: true },
     { key: 'rent_per_month', label: 'rentbuy.rentPerMonth', min: 0 },
     { key: 'other_buy_costs_per_month', label: 'rentbuy.otherBuyCosts', min: 0 },
     { key: 'home_appreciation_annual', label: 'rentbuy.appreciation', min: 0, max: 100 },
     { key: 'rent_growth_annual', label: 'rentbuy.rentGrowth', min: 0, max: 100 },
     { key: 'other_growth_annual', label: 'rentbuy.otherGrowth', min: 0, max: 100 },
     { key: 'invest_return_annual', label: 'rentbuy.investReturn', min: 0, max: 100 },
-    { key: 'closing_costs', label: 'rentbuy.closingCosts', min: 0 },
+    { key: 'closing_costs', label: 'rentbuy.closingCosts', min: 0, optional: true },
     { key: 'selling_cost_rate', label: 'rentbuy.sellingRate', min: 0, max: 100 },
     { key: 'wait_years', label: 'rentbuy.waitYears', min: 0, max: 10, int: true },
     { key: 'gross_monthly_income', label: 'rentbuy.income', min: 0, optional: true },
@@ -119,6 +136,10 @@ const RULES = [
 function rentBuyError(inputs, locale) {
     const base = fieldError(inputs, RULES, locale);
     if (base) return base;
+    if (hasFloating(inputs)) {
+        const bad = fieldError(inputs, [{ key: 'floating_rate_annual', label: 'rentbuy.floatingRate', min: 0, max: 100 }], locale);
+        if (bad) return bad;
+    }
     const dpBad = inputs.dp_mode === 'percent'
         ? fieldError(inputs, [{ key: 'dp_percent', label: 'rentbuy.downPayment', min: 0, max: 100 }], locale)
         : fieldError(inputs, [{ key: 'down_payment', label: 'rentbuy.downPayment', min: 0 }], locale);
@@ -186,12 +207,21 @@ export function RentVsBuy({ settings }) {
                         : RATE_FIELDS.includes(key) ? Number(inputs[key]) / 100 : Number(inputs[key]),
                 ]),
             );
+            const estimated = isBlank(inputs.closing_costs);
+            if (estimated) payload.closing_cost_estimate = currency === 'USD' ? 'us' : 'id';
+            const floating = hasFloating(inputs);
+            if (floating) {
+                payload.fixed_years = Number(inputs.fixed_years);
+                payload.floating_rate_annual = Number(inputs.floating_rate_annual) / 100;
+            }
             const data = await rentBuyComparison(payload);
+            data.closingEstimated = estimated;
             data.calculatedAt = new Date().toISOString();
             data.waitYears = payload.wait_years;
             data.whyInputs = {
                 g: payload.home_appreciation_annual,
                 r: payload.mortgage_rate_annual,
+                f: floating ? payload.floating_rate_annual : null,
                 i: payload.invest_return_annual,
                 loan: payload.house_price > payload.down_payment,
             };
@@ -276,10 +306,14 @@ export function RentVsBuy({ settings }) {
                     : html`<${AmountInput} id="rb-dp" locale=${locale} value=${form.down_payment} onInput=${(e) => set('down_payment', e.target.value)} />`}
             </label>`;
         }
+        // Blank is a valid answer for these; say what it means.
+        const placeholder = key === 'closing_costs' ? t(locale, 'rentbuy.closingAuto')
+            : key === 'fixed_years' ? t(locale, 'rentbuy.fixedAll') : undefined;
+        const disabled = key === 'floating_rate_annual' && !hasFloating(form);
         return html`<label>${t(locale, LABELS[key])}
             ${RATE_FIELDS.includes(key)
-                ? html`<input type="number" min="0" max="100" step="any" value=${form[key]} onInput=${(e) => set(key, e.target.value)} />`
-                : html`<${AmountInput} locale=${locale} value=${form[key]} onInput=${(e) => set(key, e.target.value)} />`}
+                ? html`<input type="number" min="0" max="100" step="any" disabled=${disabled} value=${form[key]} onInput=${(e) => set(key, e.target.value)} />`
+                : html`<${AmountInput} locale=${locale} placeholder=${placeholder} value=${form[key]} onInput=${(e) => set(key, e.target.value)} />`}
         </label>`;
     }
 
@@ -315,7 +349,7 @@ export function RentVsBuy({ settings }) {
     const tenorMonths = result ? (result.schedule.length - 1) * 12 : 0;
     function paybackText() {
         const m = result.break_even_months;
-        if (m == null) return t(locale, 'rentbuy.paybackNever');
+        if (m == null) return t(locale, result.monthly_saving > 0 ? 'rentbuy.paybackBeyond' : 'rentbuy.paybackNever');
         if (m === 0) return t(locale, 'rentbuy.paybackNow');
         if (m > tenorMonths) return t(locale, 'rentbuy.paybackBeyond');
         const years = Math.floor(m / 12), months = m % 12;
@@ -327,7 +361,11 @@ export function RentVsBuy({ settings }) {
         const ptr = result.price_to_rent;
         const band = ptr == null ? null : priceBand(ptr);
         const share = result.installment_share;
-        const ab = share != null ? affordBand(share) : null;
+        const later = result.after_fixed?.installment_share;
+        // Judge by the heavier of the two installments.
+        const ab = share != null ? affordBand(Math.max(share, later ?? 0)) : null;
+        const pct0 = (x) => `${formatFixed(x * 100, locale, 0)}%`;
+        const shareText = later == null ? pct0(share) : t(locale, 'rentbuy.shareThen', { now: pct0(share), later: pct0(later), year: result.after_fixed.year });
         const wait = result.wait_advantage_vs_buy_now;
         const row = (label, value, color) => html`<div class="kv-row"><dt>${label}</dt><dd style=${color ? `color:${color}` : null}>${value}</dd></div>`;
         return html`<div class="card">
@@ -339,7 +377,7 @@ export function RentVsBuy({ settings }) {
                 ${row(html`${t(locale, 'rentbuy.cashPayback')} <${InfoTip} locale=${locale} tipKey="glossary.cashPayback" />`, paybackText())}
                 ${wait != null && row(t(locale, 'rentbuy.sigWait', { years: result.waitYears }),
                     t(locale, wait >= 0 ? 'rentbuy.waitMore' : 'rentbuy.waitLess', { amount: cc(Math.abs(wait)) }))}
-                ${ab && row(t(locale, 'rentbuy.sigAfford'), `${formatFixed(share * 100, locale, 0)}% · ${t(locale, ab.key)}`, ab.color)}
+                ${ab && row(t(locale, 'rentbuy.sigAfford'), `${shareText} · ${t(locale, ab.key)}`, ab.color)}
             </dl>
             <p class="muted card-note">${t(locale, 'rentbuy.method')}</p>
         </div>`;
@@ -350,35 +388,52 @@ export function RentVsBuy({ settings }) {
     function whyLine() {
         const w = result.whyInputs;
         const f = (x) => formatPercentShort(x, locale);
-        const vars = { i: f(w.i), g: f(w.g), r: f(w.r) };
+        const vars = { i: f(w.i), g: f(w.g), r: f(w.r), f: f(w.f) };
+        const after = result.after_fixed;
+        const topRate = Math.max(w.r, w.f ?? 0);
         if (result.net_worth_break_even_year != null) {
-            if (result.monthly_saving >= 0) return t(locale, 'rentbuy.whyCheaperMonthly');
+            if (result.monthly_saving >= 0 && (!after || after.monthly_buy <= after.monthly_rent)) return t(locale, 'rentbuy.whyCheaperMonthly');
             return t(locale, w.g > 0 ? 'rentbuy.whyHouseGains' : 'rentbuy.whyRentAvoided', vars);
         }
         if (w.i >= w.g && !w.loan) return t(locale, 'rentbuy.whyInvestNoLoan', vars);
-        if (w.i >= w.g && w.i >= w.r) return t(locale, 'rentbuy.whyInvestLeads', vars);
+        if (w.i >= w.g && w.i >= topRate) return t(locale, 'rentbuy.whyInvestLeads', { ...vars, r: f(topRate) });
+        if (w.loan && w.f != null && w.f >= w.g) return t(locale, 'rentbuy.whyFloatingDrags', vars);
         if (w.loan && w.r >= w.g) return t(locale, 'rentbuy.whyMortgageDrags', vars);
         return t(locale, 'rentbuy.whyFrictionWins', vars);
+    }
+
+    // What the closing-cost estimate consists of and when it is off.
+    function closingNote() {
+        if (!result.closingEstimated) return null;
+        const b = result.closing_breakdown;
+        return b
+            ? t(locale, 'rentbuy.closingNote', { tax: cc(b.transfer_tax), notary: cc(b.notary), bank: cc(b.bank) })
+            : t(locale, 'rentbuy.closingNoteUs');
     }
 
     // Buy and rent side by side: replaces ten single-number cards, several
     // of which repeated the verdict.
     function comparisonTable() {
         const years = result.schedule.length - 1;
+        const after = result.after_fixed;
+        const note = closingNote();
         const cell = (v) => html`<td class="num" title=${full(v)}>${cc(v)}</td>`;
-        return html`<div class="ledger-table-wrap rb-compare"><table>
+        return html`<div class="rb-compare"><div class="ledger-table-wrap"><table>
             <thead><tr>
                 <th scope="col"><span class="visually-hidden">${t(locale, 'rentbuy.tableItem')}</span></th>
                 <th scope="col" class="num">${t(locale, 'rentbuy.colBuy')}</th>
                 <th scope="col" class="num">${t(locale, 'rentbuy.colRent')}</th>
             </tr></thead>
             <tbody>
-                <tr><th scope="row">${t(locale, 'rentbuy.rowUpfront')}</th>${cell(result.upfront_buy)}<td class="num muted">${t(locale, 'rentbuy.invested')}</td></tr>
+                <tr><th scope="row">${t(locale, 'rentbuy.downPayment')}</th>${cell(result.upfront_buy - result.closing_costs)}<td class="num muted">${t(locale, 'rentbuy.invested')}</td></tr>
+                <tr><th scope="row">${t(locale, result.closingEstimated ? 'rentbuy.rowClosingEst' : 'rentbuy.rowClosing')}</th>${cell(result.closing_costs)}<td class="num muted">${t(locale, 'rentbuy.invested')}</td></tr>
                 <tr><th scope="row">${t(locale, 'rentbuy.rowMonthly')}</th>${cell(result.monthly_buy)}${cell(result.monthly_rent)}</tr>
+                ${after && html`<tr><th scope="row">${t(locale, 'rentbuy.rowMonthlyFloating', { year: after.year })}</th>${cell(after.monthly_buy)}${cell(after.monthly_rent)}</tr>`}
                 <tr><th scope="row">${t(locale, 'rentbuy.interestPaid')}</th>${cell(result.total_interest_paid)}<td class="num muted">-</td></tr>
                 <tr class="rb-compare__total"><th scope="row">${t(locale, 'rentbuy.rowWealth', { years })}</th>${cell(result.end_buyer_net_worth)}${cell(result.end_renter_net_worth)}</tr>
             </tbody>
-        </table></div>`;
+        </table></div>
+        ${note && html`<p class="muted card-note">${note}</p>`}</div>`;
     }
 
     function group(titleKey, keys) {
