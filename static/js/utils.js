@@ -119,3 +119,9 @@ export function todayIso(d = new Date()) {
     const pad = (n) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+/** Fraction as percent with up to `digits` decimals: 0.045 → "4,5%", 0.05 → "5%". */
+export function formatPercentShort(value, locale = 'id-ID', digits = 2) {
+    if (value == null || isNaN(value)) return '-';
+    return `${new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value * 100)}%`;
+}

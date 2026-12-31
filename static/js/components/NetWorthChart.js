@@ -1,13 +1,13 @@
 import { html } from '../vendor/preact-htm-signals.js';
 import { useChartWidth } from '../chartWidth.js';
 import { t } from '../i18n.js';
-import { formatCurrency, formatCompactCurrency, formatAxis, yearLabel } from '../utils.js';
+import { formatAxis, yearLabel } from '../utils.js';
 
 // Zero-dependency SVG net-worth chart: buyer wealth (home equity net of
 // selling friction + invested surplus) vs renter wealth (down payment plus
 // monthly surplus, invested) over the tenor, with a marker at the
 // crossover year. Same SVG pattern as RentBuyChart.js (no npm).
-export function NetWorthChart({ schedule, breakEvenYear, settings }) {
+export function NetWorthChart({ schedule, breakEvenYear, note, settings }) {
     const chartW = useChartWidth();
     const locale = settings.locale;
     const rows = Array.isArray(schedule) ? schedule : [];
@@ -39,9 +39,8 @@ export function NetWorthChart({ schedule, breakEvenYear, settings }) {
     }
 
     const svgLabel = `${t(locale, 'rentbuy.nwChartTitle')}: ${buyLabel} vs ${rentLabel}`;
-    const gap = buy[buy.length - 1] - rent[rent.length - 1];
     return html`<div class="card">
-        <div class="smallcaps">${t(locale, 'rentbuy.nwChartTitle')}</div>
+        <h3 class="smallcaps card-title">${t(locale, 'rentbuy.nwChartTitle')}</h3>
         <svg viewBox="0 0 ${w} ${h}" width="100%" class="chart-svg" role="img" aria-label=${svgLabel} style="background:var(--surface);border:1px solid var(--hairline);border-radius:10px; margin-top:8px">
             <title>${svgLabel}</title>
             ${yTicks.map(v => html`<g>
@@ -59,7 +58,7 @@ export function NetWorthChart({ schedule, breakEvenYear, settings }) {
         <div class="muted chart-legend">
             <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-blue)"></span>${buyLabel}</span>
             <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-orange)"></span>${rentLabel}</span>
-            ${t(locale, 'rentbuy.netAdvantage')} <span title=${formatCurrency(gap, locale, settings.currency)}>${formatCompactCurrency(gap, locale, settings.currency)}</span>
         </div>
+        ${note && html`<p class="muted card-note">${note}</p>`}
     </div>`;
 }
