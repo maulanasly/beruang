@@ -16,6 +16,12 @@ pub struct RetireInput {
     pub withdrawal_rate: f64,
     #[serde(default)]
     pub current_monthly_invest: f64,
+    /// Yearly raise of the monthly invest (0 = level).
+    #[serde(default)]
+    pub contribution_growth_annual: f64,
+    /// Monthly pension from elsewhere in today's money; follows inflation.
+    #[serde(default)]
+    pub other_income_monthly_today: f64,
 }
 
 fn default_withdrawal() -> f64 {
@@ -29,22 +35,36 @@ pub struct RetireSensitivityPoint {
     pub required_monthly: f64,
 }
 
-/// Projected fund trajectory (with the required monthly invest).
+/// Fund at each year-end on both paths.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct RetireYearPoint {
     pub year: u32,
+    /// With the required monthly invest.
     pub fund_value: f64,
+    /// With the current monthly invest.
+    pub current_fund: f64,
     pub target_fund: f64,
 }
 
 /// Closed-form retirement plan: the future monthly need inflated to
 /// retirement, the fund that sustains it at the withdrawal rate, and the
-/// monthly invest closing the gap left by current savings.
+/// monthly invest closing the gap left by current savings. With a yearly
+/// raise, monthly amounts are those of the first year.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct RetireComparison {
+    /// What the fund has to pay, net of other income.
     pub need_at_retirement_monthly: f64,
     pub target_fund: f64,
+    /// Target in today's money.
+    pub target_fund_today: f64,
     pub required_monthly: f64,
+    /// On top of the current monthly invest.
+    pub additional_monthly: f64,
+    pub on_track: bool,
+    /// Months the fund pays the inflating need, still earning the invest
+    /// return. `None` = more than `LASTS_CAP_MONTHS`.
+    pub required_lasts_months: Option<u32>,
+    pub current_lasts_months: Option<u32>,
     pub projected_fund: f64,
     pub funded_ratio: f64,
     pub shortfall: f64,
@@ -71,32 +91,44 @@ fn require_rate(value: f64, field: &str) -> Result<f64, CalcError> {
     Ok(v)
 }
 
-/// Future value of `principal` plus a level monthly contribution over
-/// `years` at effective annual `rate` (contributions credited annually
-/// in twelve monthly slices, end of period).
-fn future_value(principal: f64, monthly: f64, rate: f64, years: u32) -> f64 {
-    if years == 0 {
-        return principal;
-    }
-    let grown = (1.0 + rate).powf(years as f64);
-    if rate == 0.0 {
-        principal + monthly * 12.0 * years as f64
-    } else {
-        principal * grown + monthly * 12.0 * (grown - 1.0) / rate
-    }
+/// Convert an effective annual rate to its monthly compounding equivalent.
+fn monthly_factor(annual: f64) -> f64 {
+    (1.0 + annual).powf(1.0 / 12.0)
 }
 
-/// Level monthly invest closing `gap` over `years` at `rate` (0 when the
-/// gap is already closed).
-fn required_pmt(gap: f64, rate: f64, years: u32) -> f64 {
+/// Future value of `principal` plus month-end contributions over `years` at
+/// effective annual `rate`. The contribution starts at `monthly` and is
+/// raised by `growth` once a year.
+fn future_value(principal: f64, monthly: f64, rate: f64, growth: f64, years: u32) -> f64 {
+    let factor = monthly_factor(rate);
+    (0..years).fold(principal, |fund, y| {
+        let paid = monthly * (1.0 + growth).powi(y as i32);
+        (0..12).fold(fund, |f, _| f * factor + paid)
+    })
+}
+
+/// First-year monthly invest closing `gap` over `years` (0 when the gap is
+/// already closed). The future value is linear in the contribution.
+fn required_pmt(gap: f64, rate: f64, growth: f64, years: u32) -> f64 {
     if gap <= 0.0 || years == 0 {
         return 0.0;
     }
-    if rate == 0.0 {
-        gap / (12.0 * years as f64)
-    } else {
-        gap * rate / (12.0 * ((1.0 + rate).powf(years as f64) - 1.0))
+    gap / future_value(0.0, 1.0, rate, growth, years)
+}
+
+const LASTS_CAP_MONTHS: u32 = 60 * 12;
+
+/// Full months a `fund` covers a month-end `need` growing with inflation.
+fn lasts_months(mut fund: f64, mut need: f64, rate: f64, inflation: f64) -> Option<u32> {
+    let (earn, grow) = (monthly_factor(rate), monthly_factor(inflation));
+    for m in 0..LASTS_CAP_MONTHS {
+        fund = fund * earn - need;
+        if fund < 0.0 {
+            return Some(m);
+        }
+        need *= grow;
     }
+    None
 }
 
 pub fn retire_comparison(input: &RetireInput) -> Result<RetireComparison, CalcError> {
@@ -107,6 +139,14 @@ pub fn retire_comparison(input: &RetireInput) -> Result<RetireComparison, CalcEr
     let savings = require_amount(input.current_savings, "current_savings")?;
     let withdrawal = require_amount(input.withdrawal_rate, "withdrawal_rate")?;
     let current = require_amount(input.current_monthly_invest, "current_monthly_invest")?;
+    let growth = require_rate(
+        input.contribution_growth_annual,
+        "contribution_growth_annual",
+    )?;
+    let other = require_amount(
+        input.other_income_monthly_today,
+        "other_income_monthly_today",
+    )?;
 
     if !(1.0..=50.0).contains(&years_f) || (years_f.round() - years_f).abs() > 1e-9 {
         return Err(CalcError::validation(
@@ -125,37 +165,51 @@ pub fn retire_comparison(input: &RetireInput) -> Result<RetireComparison, CalcEr
     }
 
     let years = years_f.round() as u32;
-    let need_end = need * (1.0 + inf).powf(years as f64);
+    let inflated = (1.0 + inf).powf(years as f64);
+    let need_end = (need - other).max(0.0) * inflated;
     let target = need_end * 12.0 / withdrawal;
     let grown_savings = savings * (1.0 + rate).powf(years as f64);
     let gap = target - grown_savings;
-    let required = required_pmt(gap, rate, years);
-    let projected = future_value(savings, current, rate, years);
+    let required = required_pmt(gap, rate, growth, years);
+    let projected = future_value(savings, current, rate, growth, years);
 
-    let schedule = (0..=years)
+    let schedule: Vec<RetireYearPoint> = (0..=years)
         .map(|y| RetireYearPoint {
             year: y,
-            fund_value: future_value(savings, required, rate, y),
+            fund_value: future_value(savings, required, rate, growth, y),
+            current_fund: future_value(savings, current, rate, growth, y),
             target_fund: target,
         })
         .collect();
 
-    let sensitivity = [-0.02, -0.01, 0.0, 0.01, 0.02]
+    // Rates clamp at zero; clamped duplicates are dropped.
+    let mut rates: Vec<f64> = [-0.02, -0.01, 0.0, 0.01, 0.02]
         .into_iter()
-        .map(|d| {
-            let r = (rate + d).max(0.0);
+        .map(|d| ((rate + d).max(0.0) * 10_000.0).round() / 10_000.0)
+        .collect();
+    rates.dedup();
+    let sensitivity = rates
+        .into_iter()
+        .map(|r| {
             let g = target - savings * (1.0 + r).powf(years as f64);
             RetireSensitivityPoint {
-                invest_return: (r * 10_000.0).round() / 10_000.0,
-                required_monthly: required_pmt(g, r, years),
+                invest_return: r,
+                required_monthly: required_pmt(g, r, growth, years),
             }
         })
         .collect();
+    let on_track = projected >= target * (1.0 - 1e-9);
+    let required_fund = future_value(savings, required, rate, growth, years);
 
     Ok(RetireComparison {
         need_at_retirement_monthly: need_end,
         target_fund: target,
+        target_fund_today: target / inflated,
         required_monthly: required,
+        additional_monthly: if on_track { 0.0 } else { required - current },
+        on_track,
+        required_lasts_months: lasts_months(required_fund, need_end, rate, inf),
+        current_lasts_months: lasts_months(projected, need_end, rate, inf),
         projected_fund: projected,
         funded_ratio: if target > 0.0 {
             projected / target
@@ -183,6 +237,8 @@ mod tests {
             current_savings: 100_000_000.0,
             withdrawal_rate: 0.04,
             current_monthly_invest: 2_000_000.0,
+            contribution_growth_annual: 0.0,
+            other_income_monthly_today: 0.0,
         }
     }
 
@@ -193,21 +249,24 @@ mod tests {
         assert!((out.need_at_retirement_monthly - 10_000_000.0 * 1.04_f64.powi(20)).abs() < 1.0);
         assert!((out.target_fund - out.need_at_retirement_monthly * 12.0 / 0.04).abs() < 1.0);
         assert!(out.target_fund > 6_000_000_000.0);
-        // Rp2M/mo falls far short of the ~Rp11M/mo required.
+        // Rp2M/mo falls far short of the ~Rp10.7M/mo required.
         assert!(out.required_monthly > 10_000_000.0);
         assert!(out.projected_fund < out.target_fund);
         assert!(out.funded_ratio < 1.0);
         assert!(out.shortfall > 0.0);
         assert!((out.shortfall - (out.target_fund - out.projected_fund)).abs() < 1.0);
         // Required monthly exactly closes the gap by construction.
-        let closed = future_value(100_000_000.0, out.required_monthly, 0.08, 20);
+        let closed = future_value(100_000_000.0, out.required_monthly, 0.08, 0.0, 20);
         assert!((closed - out.target_fund).abs() / out.target_fund < 1e-9);
     }
 
     #[test]
     fn zero_return_uses_straight_division() {
-        assert_eq!(required_pmt(12_000_000.0, 0.0, 10), 100_000.0);
-        assert_eq!(future_value(5_000_000.0, 100_000.0, 0.0, 10), 17_000_000.0);
+        assert_eq!(required_pmt(12_000_000.0, 0.0, 0.0, 10), 100_000.0);
+        assert_eq!(
+            future_value(5_000_000.0, 100_000.0, 0.0, 0.0, 10),
+            17_000_000.0
+        );
         let mut input = typical();
         input.invest_return_annual = 0.0;
         let out = retire_comparison(&input).unwrap();
@@ -248,6 +307,81 @@ mod tests {
         }
     }
 
+    /// Regression: contributions used to earn nothing within their first
+    /// year. Expected values come from an independent monthly simulation.
+    #[test]
+    fn contributions_compound_monthly() {
+        let out = retire_comparison(&typical()).unwrap();
+        assert!((out.required_monthly - 10_730_000.0).abs() < 10_000.0);
+        assert!((out.projected_fund - 1_604_000_000.0).abs() < 1_000_000.0);
+        let mut input = typical();
+        input.contribution_growth_annual = 0.07;
+        let out = retire_comparison(&input).unwrap();
+        assert!((out.required_monthly - 6_210_000.0).abs() < 10_000.0);
+    }
+
+    #[test]
+    fn schedule_shows_the_current_path_too() {
+        let out = retire_comparison(&typical()).unwrap();
+        let last = out.schedule.last().unwrap();
+        assert_eq!(last.current_fund, out.projected_fund);
+        assert!(last.current_fund < last.target_fund);
+        assert!((out.additional_monthly - (out.required_monthly - 2_000_000.0)).abs() < 1e-6);
+        assert!((out.target_fund_today - 3_000_000_000.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn investing_enough_is_on_track() {
+        let mut input = typical();
+        input.current_monthly_invest = 13_000_000.0;
+        let out = retire_comparison(&input).unwrap();
+        assert!(out.on_track && out.required_monthly > 0.0);
+        assert_eq!(out.additional_monthly, 0.0);
+        assert!(!retire_comparison(&typical()).unwrap().on_track);
+        // Exactly the required amount is enough.
+        input.current_monthly_invest = out.required_monthly;
+        assert!(retire_comparison(&input).unwrap().on_track);
+    }
+
+    #[test]
+    fn fund_duration_depends_on_withdrawal_rate() {
+        let lasts = |w: f64, r: f64| {
+            let mut input = typical();
+            input.withdrawal_rate = w;
+            input.invest_return_annual = r;
+            retire_comparison(&input).unwrap().required_lasts_months
+        };
+        assert_eq!(lasts(0.04, 0.08), None);
+        assert_eq!(lasts(0.04, 0.05).unwrap() / 12, 28);
+        assert_eq!(lasts(0.06, 0.08).unwrap() / 12, 26);
+        assert_eq!(lasts(0.10, 0.08).unwrap() / 12, 12);
+        let current = retire_comparison(&typical()).unwrap().current_lasts_months;
+        assert!(current.unwrap() < 10 * 12);
+    }
+
+    #[test]
+    fn other_income_lowers_the_target() {
+        let base = retire_comparison(&typical()).unwrap();
+        let mut input = typical();
+        input.other_income_monthly_today = 2_500_000.0;
+        let out = retire_comparison(&input).unwrap();
+        assert!((out.target_fund - base.target_fund * 0.75).abs() < 1.0);
+        input.other_income_monthly_today = 12_000_000.0;
+        let out = retire_comparison(&input).unwrap();
+        assert_eq!((out.target_fund, out.required_monthly), (0.0, 0.0));
+        assert!(out.on_track);
+        assert_eq!(out.current_lasts_months, None);
+    }
+
+    #[test]
+    fn sensitivity_drops_clamped_duplicates() {
+        let mut input = typical();
+        input.invest_return_annual = 0.01;
+        let out = retire_comparison(&input).unwrap();
+        let rates: Vec<f64> = out.sensitivity.iter().map(|s| s.invest_return).collect();
+        assert_eq!(rates, [0.0, 0.01, 0.02, 0.03]);
+    }
+
     #[test]
     fn rejects_bad_input() {
         let mut input = typical();
@@ -273,6 +407,12 @@ mod tests {
         assert!(retire_comparison(&input).is_err());
         input = typical();
         input.current_savings = -1.0;
+        assert!(retire_comparison(&input).is_err());
+        input = typical();
+        input.contribution_growth_annual = 7.0;
+        assert!(retire_comparison(&input).is_err());
+        input = typical();
+        input.other_income_monthly_today = -1.0;
         assert!(retire_comparison(&input).is_err());
     }
 }
