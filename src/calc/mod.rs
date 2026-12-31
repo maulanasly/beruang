@@ -3,6 +3,7 @@
 //! replaying `tests/fixtures/*.json` at 1e-9 relative tolerance).
 //! `logic.py` stays the frozen oracle — no new math here.
 
+pub mod bankdeposit;
 pub mod bonds;
 pub mod debt;
 pub mod deposits;
@@ -15,6 +16,7 @@ pub mod retire;
 pub mod stock;
 pub mod xirr;
 
+pub use bankdeposit::{bank_deposits, BankDeposit, BankDepositInput, BankDepositResult};
 pub use bonds::{bond_comparison, bond_monthly_ytm, BondComparison, BondInput, BondMonthPoint};
 pub use debt::{
     debt_payoff_comparison, DebtInput, DebtPayoffComparison, DebtPayoffInput, DebtResult,

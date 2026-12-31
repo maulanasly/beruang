@@ -3,6 +3,7 @@ import { t } from '../i18n.js';
 import { followLink, localize } from '../router.js';
 import { parseLedgerJson, download } from '../ledgerIo.js';
 import { todayIso } from '../utils.js';
+import { upgradeDeposits } from '../deposits.js';
 import { useUndo, UndoBar } from './Undo.js';
 import {
     loadLedgers, loadSettings, loadGoals,
@@ -165,8 +166,7 @@ export function PortfolioIo({ settings }) {
         if (pending.cleaned['stocks']) next.stocks = pending.cleaned['stocks'];
         if (pending.cleaned['term-deposits']) {
             next['term-deposits'] = {
-                apy: pending.apy ?? next['term-deposits']?.apy ?? 0,
-                entries: pending.cleaned['term-deposits'],
+                entries: upgradeDeposits(pending.cleaned['term-deposits'], pending.apy),
             };
         }
         next.results = { 'mutual-funds': null, stocks: null, 'term-deposits': null };

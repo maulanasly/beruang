@@ -20,7 +20,7 @@ export async function calculateReturns(asset, payload) {
     const endpoints = {
         'mutual-funds': `${BASE}/mutual-funds/returns`,
         'stocks': `${BASE}/stocks/returns`,
-        'term-deposits': `${BASE}/term-deposits/returns`,
+        'term-deposits': `${BASE}/term-deposits/interest`,
     };
     const url = endpoints[asset];
     if (!url) throw new Error(`Unknown asset ${asset}`);

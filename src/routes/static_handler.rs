@@ -126,12 +126,12 @@ fn page_meta(path: &str) -> Option<PageMeta> {
         "term-deposits" | "kalkulator/deposito" | "calculators/term-deposits" => PageMeta {
             title_id: "Kalkulator Deposito Berjangka · Beruang",
             title_en: "Term Deposit Calculator · Beruang",
-            desc_id: "Simulasikan bunga deposito (APY), tanggal jatuh tempo, dan saran rollover.",
-            desc_en: "Simulate term-deposit interest (APY), maturity dates, and rollover suggestions.",
+            desc_id: "Hitung bunga deposito setelah pajak, tanggal jatuh tempo, dan hasil jika diperpanjang.",
+            desc_en: "Work out term deposit interest after tax, maturity dates, and what renewing would earn.",
             canonical: "/kalkulator/deposito",
             hreflang_en: Some("/calculators/term-deposits"),
             og_image: "og-deposito.png",
-            noscript: "Kalkulator deposito berjangka: masukkan APY dan setoran untuk melihat bunga berjalan, tanggal jatuh tempo, dan saran rollover. Aktifkan JavaScript untuk menghitung.",
+            noscript: "Kalkulator deposito berjangka: masukkan jumlah, bunga, dan tenor untuk melihat bunga bersih, tanggal jatuh tempo, dan hasil jika diperpanjang. Aktifkan JavaScript untuk menghitung.",
         },
         "ev" | "kalkulator/mobil-listrik" | "calculators/ev" => PageMeta {
             title_id: "Kalkulator Mobil Listrik vs Bensin · Beruang",

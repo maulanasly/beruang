@@ -1,8 +1,10 @@
 import { urlLocale } from './router.js';
+import { isOldRow, upgradeDeposits } from './deposits.js';
 
 const SETTINGS_KEY = 'beruang.settings';
 const LEDGERS_KEY = 'beruang.ledgers';
 const GOALS_KEY = 'beruang.goals';
+const OLD_DEPOSITS_KEY = 'beruang.deposits.v1';
 
 export const GOALS_ASSETS = ['mutual-funds', 'stocks', 'term-deposits'];
 
@@ -33,9 +35,11 @@ const DEFAULT_STOCKS = [
     { symbol: 'BBCA.JK', date: '2026-10-31', installment_amount: 0, new_share_purchases: 1000000, dividends: 0, dividend_yield: null, current_value: 5957000 },
 ];
 const DEFAULT_TD = [
-    { date: '2026-09-30', installment_amount: 10000000, current_value: 10000000, term_months: 12, maturity_date: '2027-09-30' },
-    { date: '2026-10-31', installment_amount: 10000000, current_value: 20050000, term_months: 12, maturity_date: '2027-10-31' },
+    { date: '2026-09-30', amount: 10000000, interest_rate: 4, term_months: 12, maturity_date: '', rollover: 0 },
+    { date: '2026-10-31', amount: 10000000, interest_rate: 3.5, term_months: 6, maturity_date: '', rollover: 0 },
 ];
+// The sample shown until v0.13, so saved copies stay recognized as a sample.
+const OLD_DEFAULT_TD = '2026-09-30:10000000|2026-10-31:10000000';
 
 function load(key) {
     try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch { return null; }
@@ -96,23 +100,36 @@ export function loadSettings() {
 }
 export function saveSettings(s) { save(SETTINGS_KEY, s); }
 
+/** Saved deposits in the current shape; old rows are kept once as a copy. */
+function readDeposits(s) {
+    const saved = s?.['term-deposits'];
+    if (!Array.isArray(saved?.entries)) return DEFAULT_TD.map(e => ({ ...e }));
+    if (!saved.entries.some(isOldRow)) return saved.entries;
+    const key = saved.entries.map(e => `${e.date}:${Number(e.installment_amount)}`).join('|');
+    if (key === OLD_DEFAULT_TD && Number(saved.apy) === 0.06) return DEFAULT_TD.map(e => ({ ...e }));
+    if (!load(OLD_DEPOSITS_KEY)) save(OLD_DEPOSITS_KEY, saved);
+    return upgradeDeposits(saved.entries, saved.apy);
+}
+
 export function loadLedgers() {
     const s = load(LEDGERS_KEY);
+    const results = s?.results ?? { 'mutual-funds': null, stocks: null, 'term-deposits': null };
     return {
         'mutual-funds': s?.['mutual-funds'] ?? DEFAULT_MF.map(e => ({ ...e })),
         stocks: s?.stocks ?? DEFAULT_STOCKS.map(e => ({ ...e })),
-        'term-deposits': s?.['term-deposits'] ?? { apy: 0.06, entries: DEFAULT_TD.map(e => ({ ...e })) },
-        results: s?.results ?? { 'mutual-funds': null, stocks: null, 'term-deposits': null },
+        'term-deposits': { entries: readDeposits(s) },
+        // Results from the old compounding calculation can't be shown anymore.
+        results: results['term-deposits']?.timeline ? results : { ...results, 'term-deposits': null },
     };
 }
 export function saveLedgers(ledgers) { save(LEDGERS_KEY, ledgers); }
 
 // Persist edited rows without touching stored results, so navigating
 // away never loses uncalculated edits. Results keep their own snapshot.
-export function saveEntries(asset, entries, apy) {
+export function saveEntries(asset, entries) {
     const l = loadLedgers();
     if (asset === 'term-deposits') {
-        l['term-deposits'] = { apy: apy ?? l['term-deposits'].apy, entries };
+        l['term-deposits'] = { entries };
     } else {
         l[asset] = entries;
     }
@@ -132,13 +149,13 @@ export function isSampleLedgers(l) {
 }
 
 /** Empty ledgers (stored explicitly, so the samples don't come back). */
-export function emptyLedgers(apy = 0.06) {
-    return { 'mutual-funds': [], stocks: [], 'term-deposits': { apy, entries: [] }, results: { 'mutual-funds': null, stocks: null, 'term-deposits': null } };
+export function emptyLedgers() {
+    return { 'mutual-funds': [], stocks: [], 'term-deposits': { entries: [] }, results: { 'mutual-funds': null, stocks: null, 'term-deposits': null } };
 }
 
 export const SAMPLE_STOCKS = DEFAULT_STOCKS.map(e => ({ ...e }));
 export const SAMPLE_MF = DEFAULT_MF.map(e => ({ ...e }));
-export const SAMPLE_TD = { apy: 0.06, entries: DEFAULT_TD.map(e => ({ ...e })) };
+export const SAMPLE_TD = { entries: DEFAULT_TD.map(e => ({ ...e })) };
 
 function defaultGoals() {
     return {
