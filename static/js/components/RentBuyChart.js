@@ -28,7 +28,7 @@ export function RentBuyChart({ schedule, breakEvenMonths, settings }) {
 
     // Breakeven sits between yearly points; interpolate its plot position.
     let crossX = null;
-    if (Number.isFinite(breakEvenMonths) && breakEvenMonths > 0) {
+    if (Number.isFinite(breakEvenMonths) && breakEvenMonths > 0 && breakEvenMonths <= (rows.length - 1) * 12) {
         const yearFloat = breakEvenMonths / 12;
         const i = Math.min(Math.floor(yearFloat), rows.length - 2);
         const frac = Math.min(Math.max(yearFloat - i, 0), 1);
@@ -57,7 +57,7 @@ export function RentBuyChart({ schedule, breakEvenMonths, settings }) {
         <div class="muted chart-legend">
             <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-blue)"></span>${buyLabel}</span>
             <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-orange)"></span>${rentLabel}</span>
-            ${t(locale, 'rentbuy.totalBuy')} <span title=${formatCurrency(buy[buy.length - 1], locale, settings.currency)}>${formatCompactCurrency(buy[buy.length - 1], locale, settings.currency)}</span>
+            ${[['rentbuy.totalBuy', buy], ['rentbuy.totalRent', rent]].map(([key, arr]) => html`<span title=${formatCurrency(arr[arr.length - 1], locale, settings.currency)}>${t(locale, key)} ${formatCompactCurrency(arr[arr.length - 1], locale, settings.currency)}</span>`)}
         </div>
     </div>`;
 }

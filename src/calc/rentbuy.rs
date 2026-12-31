@@ -82,14 +82,23 @@ pub struct SensitivityPoint {
     pub break_even_year: Option<u32>,
 }
 
+/// Years in which the buyer is ahead although the renter ends ahead
+/// (as-if-sold wealth, both ends inclusive).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct TemporaryLead {
+    pub from_year: u32,
+    pub to_year: u32,
+}
+
 /// Cash-basis comparison plus the net-worth layer. The original cash fields
 /// keep their exact meaning (first-month figures, flat series) so old
 /// clients and tests are unaffected; wealth effects live in the new fields.
 /// `break_even_months` is `None` when buying never wins back its upfront
-/// on monthly cash flow — the common mortgaged case, where the headline
-/// answer is `net_worth_break_even_year` instead.
+/// cash (down payment + closing costs) on monthly cash flow; it can exceed
+/// the tenor when the monthly saving is tiny.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct RentBuyComparison {
+    /// Down payment plus closing costs.
     pub upfront_buy: f64,
     pub monthly_buy: f64,
     pub monthly_rent: f64,
@@ -101,7 +110,12 @@ pub struct RentBuyComparison {
     pub end_buyer_net_worth: f64,
     pub end_renter_net_worth: f64,
     pub net_advantage_buy_minus_rent: f64,
+    /// First year from which the buyer stays ahead through the horizon.
+    /// `None` whenever the renter ends ahead, so it never contradicts
+    /// `net_advantage_buy_minus_rent`.
     pub net_worth_break_even_year: Option<u32>,
+    /// Set only when the renter ends ahead but the buyer led for a while.
+    pub temporary_buyer_lead: Option<TemporaryLead>,
     pub sensitivity: Vec<SensitivityPoint>,
     /// Buy signals: price ÷ annual rent (`None` when rent is zero) and
     /// first-month buy ÷ rent (`None` when rent is zero).
@@ -113,13 +127,10 @@ pub struct RentBuyComparison {
     /// Invest return below which buying wins (`None` = renting wins even
     /// at 0% returns).
     pub max_invest_return: Option<f64>,
-    /// Years of renter surplus covering closing costs (`Some(0)` when no
-    /// closing costs, `None` when buying never runs a surplus).
-    pub closing_recovery_years: Option<u32>,
     /// Waiter end wealth minus buy-now end wealth (`None` when
     /// `wait_years` is 0).
     pub wait_advantage_vs_buy_now: Option<f64>,
-    /// First-month buy cost ÷ income (`None` when income is 0/absent).
+    /// Mortgage installment ÷ income (`None` when income is 0/absent).
     pub installment_share: Option<f64>,
     pub schedule: Vec<RentBuyYearPoint>,
 }
@@ -265,11 +276,37 @@ fn simulate(p: &Resolved) -> (Vec<RentBuyYearPoint>, f64) {
     (schedule, total_interest)
 }
 
+/// Buyer strictly ahead by more than rounding noise. A tie is not a lead:
+/// with no selling cost both sides start equal in year 0.
+fn buyer_ahead(pt: &RentBuyYearPoint) -> bool {
+    pt.buyer_net_worth - pt.renter_net_worth > 1e-9 * pt.home_value.max(1.0)
+}
+
+/// First year from which the buyer stays ahead until the end.
 fn crossover_year(schedule: &[RentBuyYearPoint]) -> Option<u32> {
     schedule
         .iter()
-        .find(|pt| pt.buyer_net_worth >= pt.renter_net_worth)
+        .rev()
+        .take_while(|pt| buyer_ahead(pt))
+        .last()
         .map(|pt| pt.year)
+}
+
+/// The buyer's first run of leading years, when it does not last.
+fn temporary_lead(schedule: &[RentBuyYearPoint]) -> Option<TemporaryLead> {
+    if schedule.last().is_some_and(buyer_ahead) {
+        return None;
+    }
+    let mut run = schedule
+        .iter()
+        .skip_while(|pt| !buyer_ahead(pt))
+        .take_while(|pt| buyer_ahead(pt))
+        .map(|pt| pt.year);
+    let from_year = run.next()?;
+    Some(TemporaryLead {
+        from_year,
+        to_year: run.last().unwrap_or(from_year),
+    })
 }
 
 /// End-horizon buyer-minus-renter wealth with appreciation and invest
@@ -327,81 +364,61 @@ fn max_invest_return(p: &Resolved) -> Option<f64> {
     Some(bisect(|i| advantage_at(p, p.apprec, i), 0.0, 1.0, false))
 }
 
-/// Years of first-year renter surplus covering closing costs.
-fn closing_recovery_years(p: &Resolved, pmt: f64) -> Option<u32> {
-    if p.closing <= 0.0 {
-        return Some(0);
-    }
-    let rent_f = monthly_factor(p.rent_g);
-    let other_f = monthly_factor(p.other_g);
-    let surplus: f64 = (0..12)
-        .map(|m| {
-            let buy_m = pmt + p.other0 * (1.0 + other_f).powf(m as f64);
-            (buy_m - p.rent0 * (1.0 + rent_f).powf(m as f64)).max(0.0)
-        })
-        .sum();
-    if surplus <= 0.0 {
-        return None;
-    }
-    Some((p.closing / surplus).ceil() as u32)
-}
-
-/// Buy-now-vs-wait: rent and invest everything for `w` years, then deploy
-/// the whole accumulated portfolio as the down payment (net of a fresh
-/// round of closing costs) on the appreciated house with a new same-rate,
-/// same-tenor loan. Returns end-horizon buyer wealth for the waiter.
+/// Buy-now-vs-wait: rent and invest for `w` years, then deploy the
+/// accumulated portfolio as the down payment (net of a fresh round of
+/// closing costs) on the appreciated house with a new same-rate,
+/// same-tenor loan. Returns end-horizon wealth for the waiter.
+///
+/// Both sides get the same monthly budget, `max(rent, buy-now cost)`, which
+/// is what `simulate` gives the buy-now buyer. The waiter invests whatever
+/// their own housing leaves over, including after the purchase; a dearer
+/// installment than buy-now is charged to the portfolio the same way.
 fn wait_net_worth(p: &Resolved, w: u32) -> f64 {
     let months_total = p.years * 12;
-    let principal0 = p.price - p.dp;
-    let pmt0 = monthly_payment(principal0, p.rate, months_total);
+    let pmt0 = monthly_payment(p.price - p.dp, p.rate, months_total);
     let rent_f = monthly_factor(p.rent_g);
     let other_f = monthly_factor(p.other_g);
     let inv_f = monthly_factor(p.invest);
+    let rent_at = |m: u32| p.rent0 * (1.0 + rent_f).powf((m - 1) as f64);
+    let other_at = |m: u32| p.other0 * (1.0 + other_f).powf((m - 1) as f64);
+    let budget_at = |m: u32| rent_at(m).max(pmt0 + other_at(m));
 
-    // Phase 1: rent while investing the would-be buyer surplus.
+    // Phase 1: rent and invest the rest of the budget.
     let mut pf = p.dp + p.closing;
     let w_m = w * 12;
     for m in 1..=w_m {
-        let grow = |f: f64| (1.0 + f).powf((m - 1) as f64);
-        let rent_m = p.rent0 * grow(rent_f);
-        let buy_m = pmt0 + p.other0 * grow(other_f);
-        pf = pf * (1.0 + inv_f) + (buy_m - rent_m).max(0.0);
+        pf = pf * (1.0 + inv_f) + budget_at(m) - rent_at(m);
     }
-    // Purchase at year w: everything deployed as down payment.
+    // Purchase at year w: cash beyond the full price stays invested.
     let price_w = p.price * (1.0 + p.apprec).powf(w as f64);
-    let dp_w = (pf - p.closing).max(0.0);
-    let principal_w = (price_w - dp_w).max(0.0);
-    let pmt_w = monthly_payment(principal_w, p.rate, months_total);
+    let dp_w = (pf - p.closing).clamp(0.0, price_w);
+    pf -= p.closing + dp_w;
+    let mut balance = price_w - dp_w;
+    let pmt_w = monthly_payment(balance, p.rate, months_total);
     let r = p.rate / 12.0;
 
-    // Phase 2: own for the remaining months, investing own surplus.
-    let mut balance = principal_w;
-    let mut buyer_pf = 0.0;
-    for m in 1..=(months_total - w_m) {
-        let gm = w_m + m;
-        let grow = |f: f64| (1.0 + f).powf((gm - 1) as f64);
-        let rent_m = p.rent0 * grow(rent_f);
-        let buy_m = pmt_w + p.other0 * grow(other_f);
-        if buy_m < rent_m {
-            buyer_pf = buyer_pf * (1.0 + inv_f) + (rent_m - buy_m);
-        } else {
-            buyer_pf *= 1.0 + inv_f;
-        }
+    // Phase 2: own for the remaining months, same budget.
+    for m in (w_m + 1)..=months_total {
+        pf = pf * (1.0 + inv_f) + budget_at(m) - pmt_w - other_at(m);
         balance = (balance + balance * r - pmt_w).max(0.0);
     }
     let home_end = p.price * (1.0 + p.apprec).powf(p.years as f64);
-    (home_end - balance) - p.sell * home_end + buyer_pf
+    home_end * (1.0 - p.sell) - balance + pf
 }
+
+/// Crossover at appreciation ±1 and ±2 points. Rates clamp at zero, and
+/// clamped duplicates are dropped.
 fn sensitivity(p: &Resolved) -> Vec<SensitivityPoint> {
-    [-0.02, -0.01, 0.0, 0.01, 0.02]
+    let mut rates: Vec<f64> = [-0.02, -0.01, 0.0, 0.01, 0.02]
         .into_iter()
-        .map(|d| {
-            let apprec = (p.apprec + d).max(0.0);
-            let (sched, _) = simulate(&Resolved { apprec, ..*p });
-            SensitivityPoint {
-                appreciation: (apprec * 10_000.0).round() / 10_000.0,
-                break_even_year: crossover_year(&sched),
-            }
+        .map(|d| round4((p.apprec + d).max(0.0)))
+        .collect();
+    rates.dedup();
+    rates
+        .into_iter()
+        .map(|apprec| SensitivityPoint {
+            appreciation: apprec,
+            break_even_year: crossover_year(&simulate(&Resolved { apprec, ..*p }).0),
         })
         .collect()
 }
@@ -456,12 +473,13 @@ pub fn rent_buy_comparison(input: &RentBuyInput) -> Result<RentBuyComparison, Ca
     // First-month cash figures (unchanged semantics).
     let monthly_buy = pmt + other;
     let monthly_saving = rent - monthly_buy;
-    // With no down payment there is nothing to pay back, but buying only
+    let upfront = dp + closing;
+    // With nothing paid upfront there is nothing to pay back, but buying only
     // "wins from day one" when it also costs no more per month; otherwise
     // the renter is ahead from the first month and never falls behind.
-    let break_even_months = if monthly_saving > 0.0 && dp > 0.0 {
-        Some((dp / monthly_saving).ceil() as u32)
-    } else if dp <= 0.0 && monthly_saving >= 0.0 {
+    let break_even_months = if monthly_saving > 0.0 && upfront > 0.0 {
+        Some((upfront / monthly_saving).ceil() as u32)
+    } else if upfront <= 0.0 && monthly_saving >= 0.0 {
         Some(0)
     } else {
         None
@@ -488,7 +506,7 @@ pub fn rent_buy_comparison(input: &RentBuyInput) -> Result<RentBuyComparison, Ca
     let end_renter = last.renter_net_worth;
 
     Ok(RentBuyComparison {
-        upfront_buy: dp,
+        upfront_buy: upfront,
         monthly_buy,
         monthly_rent: rent,
         monthly_saving,
@@ -500,14 +518,14 @@ pub fn rent_buy_comparison(input: &RentBuyInput) -> Result<RentBuyComparison, Ca
         end_renter_net_worth: end_renter,
         net_advantage_buy_minus_rent: end_buyer - end_renter,
         net_worth_break_even_year: nw_break_even,
+        temporary_buyer_lead: temporary_lead(&schedule),
         sensitivity: sensitivity(&p),
         price_to_rent: (rent > 0.0).then_some(price / (12.0 * rent)),
         payment_to_rent: (rent > 0.0).then_some(monthly_buy / rent),
         required_appreciation: required_appreciation(&p),
         max_invest_return: max_invest_return(&p),
-        closing_recovery_years: closing_recovery_years(&p, pmt),
         wait_advantage_vs_buy_now: (wait_y > 0).then(|| wait_net_worth(&p, wait_y) - end_buyer),
-        installment_share: (income > 0.0).then_some(monthly_buy / income),
+        installment_share: (income > 0.0).then_some(pmt / income),
         schedule,
     })
 }
@@ -721,8 +739,6 @@ mod tests {
         assert!((0.04..0.05).contains(&req), "{req}");
         let max_i = out.max_invest_return.expect("wins at 0%");
         assert!((0.0..0.08).contains(&max_i), "{max_i}");
-        // No closing costs recover immediately; nothing to wait for.
-        assert_eq!(out.closing_recovery_years, Some(0));
         assert_eq!(out.wait_advantage_vs_buy_now, None);
         assert_eq!(out.installment_share, None);
     }
@@ -737,15 +753,12 @@ mod tests {
     }
 
     #[test]
-    fn closing_recovery_and_income_share() {
+    fn income_share_uses_installment_only() {
         let mut input = typical();
-        input.closing_costs = 20_000_000.0;
         input.gross_monthly_income = 20_000_000.0;
         let out = rent_buy_comparison(&input).unwrap();
-        // ~29.5M first-year surplus covers 20M closing in year 1.
-        assert_eq!(out.closing_recovery_years, Some(1));
         let share = out.installment_share.expect("income given");
-        assert!((share - out.monthly_buy / 20_000_000.0).abs() < 1e-12);
+        assert!((share - (out.monthly_buy - 500_000.0) / 20_000_000.0).abs() < 1e-12);
         assert!(share < 0.30, "comfortable band: {share}");
     }
 
@@ -770,6 +783,115 @@ mod tests {
             sell: input.selling_cost_rate,
         };
         assert!((super::wait_net_worth(&p, 0) - out.end_buyer_net_worth).abs() < 1.0);
+    }
+
+    /// Regression: the buyer leads years 5+ but the renter ends far ahead,
+    /// so the headline year must be empty and the lead reported as temporary.
+    #[test]
+    fn temporary_lead_is_not_a_win() {
+        let mut input = typical();
+        input.home_appreciation_annual = 0.06;
+        input.invest_return_annual = 0.12;
+        input.tenor_years = 30.0;
+        let out = rent_buy_comparison(&input).unwrap();
+        assert!(out.net_advantage_buy_minus_rent < 0.0);
+        assert_eq!(out.net_worth_break_even_year, None);
+        let lead = out.temporary_buyer_lead.expect("buyer leads for a while");
+        assert_eq!(lead.from_year, 5);
+        assert!(lead.to_year > lead.from_year && lead.to_year < 30);
+        for pt in &out.schedule {
+            let inside = (lead.from_year..=lead.to_year).contains(&pt.year);
+            assert_eq!(pt.buyer_net_worth > pt.renter_net_worth, inside);
+        }
+    }
+
+    /// Regression: with no selling cost both start equal; a tie in year 0
+    /// was reported as "buying wins from year 0" at every appreciation.
+    #[test]
+    fn year_zero_tie_is_not_a_crossover() {
+        let mut input = typical();
+        input.selling_cost_rate = 0.0;
+        let out = rent_buy_comparison(&input).unwrap();
+        assert!(out.net_advantage_buy_minus_rent < 0.0);
+        assert_eq!(out.net_worth_break_even_year, None);
+        assert!(out.sensitivity.iter().all(|s| s.break_even_year != Some(0)));
+    }
+
+    #[test]
+    fn crossover_always_agrees_with_end_result() {
+        for g in [0.0, 0.03, 0.05, 0.07] {
+            for i in [0.04, 0.08, 0.12] {
+                for rent in [2_000_000.0, 5_000_000.0] {
+                    for sell in [0.0, 0.05] {
+                        let mut input = typical();
+                        input.home_appreciation_annual = g;
+                        input.invest_return_annual = i;
+                        input.rent_per_month = rent;
+                        input.selling_cost_rate = sell;
+                        let out = rent_buy_comparison(&input).unwrap();
+                        assert_eq!(
+                            out.net_worth_break_even_year.is_some(),
+                            out.net_advantage_buy_minus_rent > 1.0,
+                            "g={g} i={i} rent={rent} sell={sell}"
+                        );
+                        if out.net_worth_break_even_year.is_some() {
+                            assert_eq!(out.temporary_buyer_lead, None);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn cash_payback_includes_closing_costs() {
+        let mut input = typical();
+        input.rent_per_month = 8_000_000.0;
+        input.closing_costs = 60_000_000.0;
+        let out = rent_buy_comparison(&input).unwrap();
+        assert_eq!(out.upfront_buy, 220_000_000.0);
+        let months = out.break_even_months.unwrap();
+        assert_eq!(months, (220_000_000.0 / out.monthly_saving).ceil() as u32);
+        // Same place the charted cash lines cross.
+        let cross = out.schedule.iter().position(|p| p.cum_buy <= p.cum_rent);
+        assert_eq!(cross, Some(months.div_ceil(12) as usize));
+        // Closing costs alone also have to be won back.
+        input.down_payment = 0.0;
+        assert!(rent_buy_comparison(&input).unwrap().break_even_months > Some(0));
+    }
+
+    /// Regression: savings after a delayed purchase, and cash beyond the
+    /// full price, used to vanish. Expected values come from an independent
+    /// equal-budget simulation.
+    #[test]
+    fn waiting_keeps_the_same_budget() {
+        let mut input = typical();
+        input.wait_years = 5.0;
+        let adv = rent_buy_comparison(&input)
+            .unwrap()
+            .wait_advantage_vs_buy_now
+            .unwrap();
+        assert!((adv + 44_900_000.0).abs() < 100_000.0, "{adv}");
+        input.wait_years = 10.0;
+        input.down_payment = 640_000_000.0;
+        let adv = rent_buy_comparison(&input)
+            .unwrap()
+            .wait_advantage_vs_buy_now
+            .unwrap();
+        assert!((adv - 23_600_000.0).abs() < 100_000.0, "{adv}");
+    }
+
+    #[test]
+    fn sensitivity_drops_clamped_duplicates() {
+        let mut input = typical();
+        input.home_appreciation_annual = 0.01;
+        let rates: Vec<f64> = rent_buy_comparison(&input)
+            .unwrap()
+            .sensitivity
+            .iter()
+            .map(|s| s.appreciation)
+            .collect();
+        assert_eq!(rates, [0.0, 0.01, 0.02, 0.03]);
     }
 
     #[test]

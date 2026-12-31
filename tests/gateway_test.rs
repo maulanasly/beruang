@@ -873,7 +873,6 @@ async fn rent_buy_signals() {
     let req = body["required_appreciation"].as_f64().unwrap();
     assert!((0.04..0.05).contains(&req), "{req}");
     assert!(body["max_invest_return"].as_f64().unwrap() < 0.08);
-    assert_eq!(body["closing_recovery_years"].as_u64().unwrap(), 0);
     assert!(body["wait_advantage_vs_buy_now"].is_null());
     assert!(body["installment_share"].is_null());
 

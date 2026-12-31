@@ -66,3 +66,10 @@ in `static/`; end with the repo's PASS/FAIL Delivery Gate before shipping.
 - Liveliness: declare dials per change, default ENERGY 1 / RHYTHM 1 / MOTION 1
   (calm ledger tool); one focal point per screen, hierarchical contrast,
   whitespace as structure, one deliberate accent + one identity motif.
+
+## Local machine safety (MANDATORY)
+
+- **Never run a container with `--privileged` and systemd or `/sbin/init`** on
+  the developer's desktop. It gets the host's real devices, including `tty1`,
+  and ends the desktop session (happened 2026-12-31).
+- Test systemd units and server setup scripts in a VM (KVM/libvirt) instead.

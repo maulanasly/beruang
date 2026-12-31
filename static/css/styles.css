@@ -227,6 +227,7 @@ details.card[open]>summary{margin-bottom:10px}
 [data-theme="dark"] .home-top{background:linear-gradient(135deg,#2b251c,#1f1b16);border:1px solid var(--hairline)}
 [data-theme="dark"] .home-top__visual .hero-widget{border-color:var(--hairline)}
 [data-theme="dark"] .skip-link,[data-theme="dark"] .skip-link:focus{color:#1c1917}
+[data-theme="dark"] .info-tip{color:var(--muted)}
 [data-theme="dark"] .info-tip:hover::after,[data-theme="dark"] .info-tip:focus::after{color:#1c1917}
 .hero-widget{margin:0}
 .hero-widget button{min-height:44px}
@@ -260,3 +261,26 @@ details.card[open]>summary{margin-bottom:10px}
 .undo-bar:empty{padding:0;border:0;box-shadow:none}
 .undo-bar__close{background:none;border:0;color:var(--muted);padding:4px 8px;font-size:var(--fs-md);line-height:1}
 [data-theme="dark"] .undo-bar__close{color:var(--muted)}
+
+/* Rent vs buy results: comparison table, label/value rows, appreciation list. */
+.card-title{margin:0 0 8px}
+.card-note{margin:8px 0 0;font-size:var(--fs-sm)}
+.kv-list{margin:0}
+.kv-row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:8px 0;border-bottom:1px solid var(--hairline);font-size:var(--fs-base)}
+.kv-row:last-child{border-bottom:0}
+.kv-row dd{margin:0;text-align:right;font-weight:600}
+.rb-compare{margin-bottom:16px}
+.rb-compare .num{text-align:right}
+.rb-compare tbody th{background:none;text-transform:none;letter-spacing:0;font-size:var(--fs-base);font-weight:500;color:var(--ink)}
+.rb-compare__total th,.rb-compare__total td{font-weight:700;border-bottom:0}
+.rb-chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:8px 0 0;padding:0}
+.rb-chips li{padding:4px 12px;border:1px solid transparent;border-radius:999px;background:var(--chart-track);font-size:var(--fs-sm)}
+.rb-chips li.current{border-color:var(--ink)}
+.rb-cash{margin-bottom:16px}
+.rb-cash summary{cursor:pointer;font-size:var(--fs-sm);padding:6px 0}
+/* Two-way unit switch on a label line; the negative margin keeps the field
+   aligned with its neighbours at a 26px target height. */
+.seg-toggle{display:flex;flex:none;margin:-4px 0}
+.seg-toggle button{min-height:26px;min-width:34px;padding:2px 8px;font-size:var(--fs-xs);line-height:1.4;border-radius:999px 0 0 999px}
+.seg-toggle button+button{border-radius:0 999px 999px 0;margin-left:-1px}
+@media(max-width:560px){.rb-compare th,.rb-compare td{padding:10px 8px}}
