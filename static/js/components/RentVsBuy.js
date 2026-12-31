@@ -406,7 +406,9 @@ export function RentVsBuy({ settings }) {
         return t(locale, 'rentbuy.perYear', { pct: formatFixed(mi * 100, locale, 1) });
     }
 
-    function affordBand(share) {
+    // Judged at the precision shown, so "40%" is never called "over 40%".
+    function affordBand(exact) {
+        const share = Math.round(exact * 1000) / 1000;
         if (share <= 0.30) return { key: 'rentbuy.sigAffordComfortable', color: 'var(--success)' };
         if (share <= 0.40) return { key: 'rentbuy.sigAffordStretched', color: 'var(--chart-orange)' };
         return { key: 'rentbuy.sigAffordDanger', color: 'var(--danger)' };
