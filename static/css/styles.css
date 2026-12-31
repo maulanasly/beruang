@@ -286,3 +286,10 @@ details.card[open]>summary{margin-bottom:10px}
 @media(max-width:560px){.rb-compare th,.rb-compare td{padding:10px 8px}}
 .entry-grid input:disabled{opacity:.5;cursor:not-allowed}
 ::placeholder{color:var(--muted);opacity:1}
+/* Debt rows have six fields: two even rows of three on wide screens. */
+@media(min-width:861px){.debt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.debt-order{margin:8px 0 0;padding:0 0 0 20px;font-size:var(--fs-sm)}
+ul.debt-order{list-style:none;padding-left:0}
+.debt-order li{padding:6px 0;border-bottom:1px solid var(--hairline)}
+.debt-order li:last-child{border-bottom:0}
+.debt-order li>span{display:block}

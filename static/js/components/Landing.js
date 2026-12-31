@@ -35,8 +35,9 @@ const GROUPS = [
                 sample: () => ({
                     inputs: {
                         debts: [
-                            { name: 'Paylater', balance: 12000000, annual_rate: 36, rate_kind: 'effective', tenor_months: 12, min_payment: 1000000 },
-                            { name: 'Motor', balance: 20000000, annual_rate: 8, rate_kind: 'flat', tenor_months: 24, min_payment: 0 },
+                            { name: 'Paylater', balance: 12000000, annual_rate: 36, rate_kind: 'effective', tenor_months: '', min_payment: 1000000, accepts_extra: true },
+                            { name: 'Kartu kredit', balance: 8000000, annual_rate: 21, rate_kind: 'effective', tenor_months: '', min_payment: 400000, accepts_extra: true },
+                            { name: 'Motor', balance: 14750000, annual_rate: '', rate_kind: 'installment', tenor_months: 17, min_payment: 967000, accepts_extra: false },
                         ],
                         extra_payment: 1000000, rates_pct: 1,
                     },
