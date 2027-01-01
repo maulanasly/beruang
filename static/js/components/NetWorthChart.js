@@ -5,7 +5,7 @@ import { formatAxis, yearLabel } from '../utils.js';
 
 // Zero-dependency SVG net-worth chart: buyer wealth (home equity net of
 // selling friction + invested surplus) vs renter wealth (down payment plus
-// monthly surplus, invested) over the tenor, with a marker at the
+// monthly surplus, invested) over the stay, with a marker at the
 // crossover year. Same SVG pattern as RentBuyChart.js (no npm).
 export function NetWorthChart({ schedule, breakEvenYear, note, settings }) {
     const chartW = useChartWidth();

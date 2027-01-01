@@ -855,7 +855,8 @@ async fn rent_buy_net_worth_layer() {
         body["end_renter_net_worth"].as_f64().unwrap()
             > body["end_buyer_net_worth"].as_f64().unwrap()
     );
-    assert_eq!(body["sensitivity"].as_array().unwrap().len(), 5);
+    assert_eq!(body["sensitivity"].as_array().unwrap().len(), 6);
+    assert!(body["net_advantage_today"].is_null());
     let schedule = body["schedule"].as_array().unwrap();
     assert_eq!(schedule[0]["home_value"].as_f64().unwrap(), 800_000_000.0);
     assert_eq!(schedule[0]["loan_balance"].as_f64().unwrap(), 640_000_000.0);
