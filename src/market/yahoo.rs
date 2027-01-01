@@ -14,7 +14,7 @@
 //!   `query1`/`query2` hosts per attempt.
 
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36";
 const HOSTS: [&str; 2] = [
@@ -35,6 +35,30 @@ const MAX_CONCURRENT: usize = 2;
 const MAX_RETRIES: u32 = 2;
 /// Per-request ceiling; retries must fit the 25s route budget.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(8);
+
+/// After a 429 outlasts the retries, skip Yahoo this long: asking again only
+/// extends the limit and makes every visitor wait for the same answer.
+const RATE_LIMIT_PAUSE: Duration = Duration::from_secs(10 * 60);
+
+/// Yahoo limits the anonymous endpoints and the cookie + crumb ones
+/// separately, so each pauses on its own.
+#[derive(Debug, Clone, Copy)]
+enum Leg {
+    Public,
+    Auth,
+}
+
+#[derive(Debug, Default)]
+struct Pauses([Option<Instant>; 2]);
+
+impl Pauses {
+    fn active(&self, leg: Leg, now: Instant) -> bool {
+        self.0[leg as usize].is_some_and(|until| now < until)
+    }
+    fn start(&mut self, leg: Leg, now: Instant) {
+        self.0[leg as usize] = Some(now + RATE_LIMIT_PAUSE);
+    }
+}
 
 #[derive(Debug)]
 pub enum YahooError {
@@ -66,6 +90,7 @@ pub struct YahooClient {
     /// Process-wide throttle: every Yahoo hit (chart/search/summary/auth)
     /// takes a permit, so bursts serialize instead of tripping the edge.
     throttle: std::sync::Arc<tokio::sync::Semaphore>,
+    pauses: std::sync::Arc<Mutex<Pauses>>,
 }
 
 /// Host for an attempt: alternate query1/query2 so a per-host bucket
@@ -111,6 +136,7 @@ impl YahooClient {
             client,
             state: std::sync::Arc::new(Mutex::new(AuthState::default())),
             throttle: std::sync::Arc::new(tokio::sync::Semaphore::new(MAX_CONCURRENT)),
+            pauses: std::sync::Arc::default(),
         })
     }
 
@@ -120,6 +146,7 @@ impl YahooClient {
     /// 429 after [`MAX_RETRIES`] becomes [`YahooError::RateLimited`].
     async fn send(
         &self,
+        leg: Leg,
         build: impl Fn(&str) -> reqwest::RequestBuilder,
     ) -> Result<reqwest::Response, YahooError> {
         let mut attempt: u32 = 0;
@@ -129,6 +156,9 @@ impl YahooClient {
                 .acquire()
                 .await
                 .map_err(|e| YahooError::Transport(e.to_string()))?;
+            if self.pauses.lock().unwrap().active(leg, Instant::now()) {
+                return Err(YahooError::RateLimited);
+            }
             let resp = build(host_for_attempt(attempt)).send().await;
             drop(_permit);
             match resp {
@@ -152,6 +182,8 @@ impl YahooClient {
                             attempt += 1;
                             continue;
                         }
+                        tracing::warn!(?leg, pause = ?RATE_LIMIT_PAUSE, "yahoo rate-limited, pausing");
+                        self.pauses.lock().unwrap().start(leg, Instant::now());
                         return Err(YahooError::RateLimited);
                     }
                     return Ok(resp);
@@ -164,9 +196,10 @@ impl YahooClient {
     /// its auth-refresh flow.
     async fn get_json(
         &self,
+        leg: Leg,
         build: impl Fn(&str) -> reqwest::RequestBuilder,
     ) -> Result<serde_json::Value, YahooError> {
-        let resp = self.send(build).await?;
+        let resp = self.send(leg, build).await?;
         if resp.status() == reqwest::StatusCode::UNAUTHORIZED {
             return Err(YahooError::Unauthorized);
         }
@@ -176,7 +209,9 @@ impl YahooClient {
     }
 
     async fn refresh_auth(&self) -> Result<(String, String), YahooError> {
-        let cookie_resp = self.send(|_| self.client.get(COOKIE_URL)).await?;
+        let cookie_resp = self
+            .send(Leg::Auth, |_| self.client.get(COOKIE_URL))
+            .await?;
         let cookie = cookie_resp
             .headers()
             .get_all(reqwest::header::SET_COOKIE)
@@ -192,7 +227,7 @@ impl YahooClient {
             ));
         }
         let crumb = self
-            .send(|host| {
+            .send(Leg::Auth, |host| {
                 self.client
                     .get(format!("{host}{CRUMB_PATH}"))
                     .header(reqwest::header::COOKIE, &cookie)
@@ -225,7 +260,7 @@ impl YahooClient {
     pub async fn chart(&self, symbol: &str, range: &str) -> Result<serde_json::Value, YahooError> {
         let symbol = symbol.to_string();
         let range = range.to_string();
-        self.get_json(|host| {
+        self.get_json(Leg::Public, |host| {
             self.client
                 .get(format!("{host}/v8/finance/chart/{symbol}"))
                 .query(&[("range", range.as_str()), ("interval", "1d")])
@@ -241,7 +276,7 @@ impl YahooClient {
     ) -> Result<serde_json::Value, YahooError> {
         let query = query.to_string();
         let count = max_results.to_string();
-        self.get_json(|host| {
+        self.get_json(Leg::Public, |host| {
             self.client.get(format!("{host}{SEARCH_PATH}")).query(&[
                 ("q", query.as_str()),
                 ("quotesCount", count.as_str()),
@@ -283,7 +318,7 @@ impl YahooClient {
         let crumb = crumb.to_string();
         let symbol = symbol.to_string();
         let modules = modules.to_string();
-        self.get_json(|host| {
+        self.get_json(Leg::Auth, |host| {
             self.client
                 .get(format!("{host}{SUMMARY_PATH}/{symbol}"))
                 .header(reqwest::header::COOKIE, &cookie)
@@ -296,14 +331,25 @@ impl YahooClient {
 #[cfg(test)]
 mod tests {
     use super::{
-        backoff_for_attempt, host_for_attempt, is_rate_limited, retry_after_secs, YahooClient,
-        HOSTS, MAX_RETRIES,
+        backoff_for_attempt, host_for_attempt, is_rate_limited, retry_after_secs, Leg, Pauses,
+        YahooClient, HOSTS, MAX_RETRIES, RATE_LIMIT_PAUSE,
     };
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     #[test]
     fn client_builds_without_network() {
         assert!(YahooClient::new().is_ok());
+    }
+
+    #[test]
+    fn a_rate_limit_pauses_only_its_own_leg_for_a_while() {
+        let now = Instant::now();
+        let mut pauses = Pauses::default();
+        assert!(!pauses.active(Leg::Public, now));
+        pauses.start(Leg::Auth, now);
+        assert!(pauses.active(Leg::Auth, now));
+        assert!(!pauses.active(Leg::Public, now));
+        assert!(!pauses.active(Leg::Auth, now + RATE_LIMIT_PAUSE));
     }
 
     #[test]
