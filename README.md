@@ -15,8 +15,9 @@ make verify  # clippy + fmt + tests (the gate)
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/api/v1/mutual-funds/returns` | MoM + XIRR |
-| POST | `/api/v1/stocks/returns` | MoM + ROI + XIRR + dividend estimates |
+| POST | `/api/v1/holdings/returns` | Funds and stocks per holding, combined: XIRR, ROI, dividends, withdrawals |
+| POST | `/api/v1/mutual-funds/returns` | MoM + XIRR (`logic.py` parity) |
+| POST | `/api/v1/stocks/returns` | MoM + ROI + XIRR + dividend estimates (`logic.py` parity) |
 | POST | `/api/v1/term-deposits/interest` | Bank-style deposit interest after tax, maturities, renewals |
 | POST | `/api/v1/term-deposits/returns` | APY schedule + maturity tracker (compounding, `logic.py` parity) |
 | GET | `/api/v1/market-data/idx/kompas100` | IDX starter list |

@@ -3,49 +3,27 @@
 
 export const ASSETS = ['mutual-funds', 'stocks', 'term-deposits'];
 
-function contributionsFor(asset, entry) {
-    const installment = Number(entry?.installment_amount) || 0;
-    if (asset === 'stocks') return installment + (Number(entry?.new_share_purchases) || 0);
-    return installment;
-}
-function dividendsFor(asset, entry) {
-    return asset === 'stocks' ? Number(entry?.dividends) || 0 : 0;
-}
-function yieldFraction(entry) {
-    // The Stocks ledger stores dividend_yield as a percent ("3.50" = 3.5%),
-    // the same unit normalizeLedgerEntries divides by 100 for the API. A
-    // "> 1 means percent" guess misread sub-1% yields (0.8% became 80%).
-    const raw = Number(entry?.dividend_yield);
-    if (!Number.isFinite(raw) || raw <= 0) return 0;
-    return raw / 100;
-}
+const num = (v) => Number(v) || 0;
+/** Net money put in on a row: existing value, deposits, less withdrawals. */
+export const netMoneyIn = (r) => num(r.opening_value) + num(r.installment_amount) - num(r.withdrawal);
 
-function seriesFor(asset, entries) {
-    const byDate = new Map();
-    (entries || []).filter(e => e && e.date != null).forEach(e => byDate.set(String(e.date), e));
-    const sorted = [...byDate.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
-    return sorted.map((entry, index) => {
-        const previous = index > 0 ? sorted[index - 1] : null;
-        const monthStartValue = previous ? Number(previous.current_value) || 0 : 0;
-        const currentValue = Number(entry.current_value) || 0;
-        const contributions = contributionsFor(asset, entry);
-        const dividends = dividendsFor(asset, entry);
-        const estimatedDividend = asset === 'stocks' ? currentValue * yieldFraction(entry) / 12 : 0;
-        return {
-            date: String(entry.date),
-            monthStartValue, currentValue, contributions, dividends, estimatedDividend,
-            mom: monthStartValue > 0
-                ? (currentValue - contributions + dividends + estimatedDividend - monthStartValue) / monthStartValue
-                : null,
-        };
+function seriesFor(rows) {
+    const sorted = [...(rows || [])].filter(r => r?.date).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    return sorted.map((row, i) => {
+        const start = i > 0 ? num(sorted[i - 1].current_value) : 0;
+        // Everything that changed the value besides the market.
+        const flow = netMoneyIn(row) - num(row.dividends);
+        const value = num(row.current_value);
+        return { date: String(row.date), value, flow, mom: start > 0 ? (value - flow - start) / start : null };
     });
 }
 
-export function buildMonthlyReturns(entriesByAsset) {
+/** `rowsByAsset`: one combined row per date for each asset class. */
+export function buildMonthlyReturns(rowsByAsset) {
     const series = {};
     const months = new Set();
     for (const asset of ASSETS) {
-        series[asset] = seriesFor(asset, entriesByAsset?.[asset]);
+        series[asset] = seriesFor(rowsByAsset?.[asset]);
         series[asset].forEach(row => months.add(row.date));
     }
     const sortedMonths = [...months].sort();
@@ -54,16 +32,20 @@ export function buildMonthlyReturns(entriesByAsset) {
         const lookup = new Map(series[asset].map(row => [row.date, row.mom]));
         byAsset[asset] = sortedMonths.map(m => lookup.get(m) ?? null);
     }
+    // An asset without a row on a date keeps its last value, so a change in
+    // one asset counts for its share of the whole portfolio.
+    const last = {};
+    let start = 0;
     const portfolio = sortedMonths.map(month => {
-        let sumValue = 0, sumContrib = 0, sumDiv = 0, sumEst = 0, sumStart = 0;
+        let flow = 0;
         for (const asset of ASSETS) {
             const row = series[asset].find(r => r.date === month);
-            if (!row) continue;
-            sumValue += row.currentValue; sumContrib += row.contributions;
-            sumDiv += row.dividends; sumEst += row.estimatedDividend; sumStart += row.monthStartValue;
+            if (row) { last[asset] = row.value; flow += row.flow; }
         }
-        if (sumStart <= 0) return null;
-        return (sumValue - sumContrib + sumDiv + sumEst - sumStart) / sumStart;
+        const value = ASSETS.reduce((s, a) => s + (last[a] || 0), 0);
+        const mom = start > 0 ? (value - flow - start) / start : null;
+        start = value;
+        return mom;
     });
     return { months: sortedMonths, byAsset, portfolio };
 }

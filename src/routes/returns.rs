@@ -6,8 +6,8 @@ use axum::response::{IntoResponse, Response};
 use chrono::Local;
 
 use super::super::calc::{
-    bank_deposits, mutual_fund_returns, stock_returns, term_deposit_returns, BankDepositInput,
-    CalcError, MutualFundEntry, StockEntry, TermDepositEntry,
+    bank_deposits, holdings_returns, mutual_fund_returns, stock_returns, term_deposit_returns,
+    BankDepositInput, CalcError, HoldingEntry, MutualFundEntry, StockEntry, TermDepositEntry,
 };
 
 fn unprocessable(message: String) -> Response {
@@ -100,6 +100,36 @@ pub async fn stocks(req: Request) -> Response {
         Err(err) => {
             crate::metrics::record_calc(CALC, "error");
             calc_error_response("/api/v1/stocks/returns", err)
+        }
+    }
+}
+
+/// Funds and stocks per holding; `mutual_funds` and `stocks` stay the oracle
+/// ports.
+pub async fn holdings(req: Request) -> Response {
+    const CALC: &str = "holdings";
+    let body = match read_json(req).await {
+        Ok(body) => body,
+        Err(resp) => {
+            crate::metrics::record_calc(CALC, "error");
+            return *resp;
+        }
+    };
+    let entries: Vec<HoldingEntry> = match parse_entries(&body) {
+        Ok(entries) => entries,
+        Err(message) => {
+            crate::metrics::record_calc(CALC, "error");
+            return unprocessable(message);
+        }
+    };
+    match holdings_returns(&entries) {
+        Ok(returns) => {
+            crate::metrics::record_calc(CALC, "ok");
+            axum::Json(returns).into_response()
+        }
+        Err(err) => {
+            crate::metrics::record_calc(CALC, "error");
+            calc_error_response("/api/v1/holdings/returns", err)
         }
     }
 }

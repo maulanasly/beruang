@@ -6,7 +6,7 @@ import { InfoTip } from './InfoTip.js';
 
 // Port of the legacy Vue LatestMomentumKpi: "This Month Update"
 // strip built from the latest result-ledger row + summary.
-export function MomentumKpi({ ledger, summary, asset, settings }) {
+export function MomentumKpi({ ledger, summary, settings }) {
     const rows = Array.isArray(ledger) ? ledger : [];
     const latest = rows.length ? rows[rows.length - 1] : null;
     if (!latest) return html``;
@@ -19,28 +19,18 @@ export function MomentumKpi({ ledger, summary, asset, settings }) {
     });
     const twr = annualize(chainLink(returns), rows[0]?.date, rows[rows.length - 1]?.date);
     const sum = summary || {};
-    const dateLabel = t(locale, 'kpi.latestEntryDate');
     // A dash with no reason reads as broken; say what is missing instead.
     const twrText = twr == null ? html`<span class="muted kpi-na">${t(locale, 'kpi.notEnoughData')}</span>` : fmt('xirr', twr);
 
-    let cards;
-    if (asset === 'stocks') {
-        cards = [
-            { label: dateLabel, value: fmt('date', latest.date) },
-            { label: t(locale, 'kpi.latestMom'), value: fmt('mom_return', latest.mom_return), hint: 'glossary.moM' },
-            { label: t(locale, 'kpi.latestRoi'), value: fmt('roi', sum.roi), hint: 'glossary.roi' },
-            { label: t(locale, 'kpi.latestXirr'), value: fmt('xirr', sum.xirr), hint: 'glossary.xirr' },
-            ...(sum.estimated_annual_dividend != null ? [{ label: t(locale, 'kpi.latestAnnualDividend'), value: fmt('estimated_annual_dividend', sum.estimated_annual_dividend), hint: 'glossary.dividendYield' }] : []),
-            { label: t(locale, 'kpi.latestTwr'), value: twrText, hint: 'glossary.twr' },
-        ];
-    } else {
-        cards = [
-            { label: dateLabel, value: fmt('date', latest.date) },
-            { label: t(locale, 'kpi.latestMom'), value: fmt('mom_return', latest.mom_return), hint: 'glossary.moM' },
-            { label: t(locale, 'kpi.latestXirr'), value: fmt('xirr', sum.xirr), hint: 'glossary.xirr' },
-            { label: t(locale, 'kpi.latestTwr'), value: twrText, hint: 'glossary.twr' },
-        ];
-    }
+    const cards = [
+        { label: t(locale, 'kpi.latestEntryDate'), value: fmt('date', latest.date) },
+        { label: t(locale, 'kpi.latestMom'), value: fmt('mom_return', latest.mom_return), hint: 'glossary.moM' },
+        { label: t(locale, 'kpi.latestRoi'), value: fmt('roi', sum.roi), hint: 'glossary.roi' },
+        // No solvable rate is still an answer: "Not meaningful", not a dash.
+        { label: t(locale, 'kpi.latestXirr'), value: fmt('xirr', sum.xirr ?? Infinity), hint: 'glossary.xirr' },
+        { label: t(locale, 'kpi.latestTwr'), value: twrText, hint: 'glossary.twr' },
+        ...(sum.estimated_annual_dividend != null ? [{ label: t(locale, 'kpi.latestAnnualDividend'), value: fmt('estimated_annual_dividend', sum.estimated_annual_dividend), hint: 'glossary.dividendYield' }] : []),
+    ];
 
     // A yearly rate from a few weeks of data is a projection, not a result.
     const days = Math.round((Date.parse(latest.date) - Date.parse(rows[0].date)) / 86400000);

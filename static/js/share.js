@@ -1,6 +1,7 @@
 import { html, useState } from './vendor/preact-htm-signals.js';
 import { t } from './i18n.js';
 import { maturityOf, ratePct } from './deposits.js';
+import { holdingKey, nameOf } from './holdings.js';
 import { canonicalPath, getRouteQuery } from './router.js';
 
 // Shareable calculator links: `?s=` carries a base64url JSON snapshot of
@@ -73,18 +74,12 @@ export function ShareLink({ route, state, locale }) {
 // staleness check: identical input always yields identical output.
 export function normalizeLedgerEntries(asset, entries) {
     const num = (v) => Number(v) || 0;
-    if (asset === 'mutual-funds') {
+    if (asset !== 'term-deposits') {
         return entries.map(e => ({
+            name: holdingKey(nameOf(e)) && (asset === 'stocks' ? holdingKey(nameOf(e)) : nameOf(e).trim()),
             date: e.date,
             installment_amount: num(e.installment_amount),
-            current_value: num(e.current_value),
-        }));
-    }
-    if (asset === 'stocks') {
-        return entries.map(e => ({
-            date: e.date,
-            installment_amount: num(e.installment_amount),
-            new_share_purchases: num(e.new_share_purchases),
+            withdrawal: num(e.withdrawal),
             dividends: num(e.dividends),
             current_value: num(e.current_value),
             dividend_yield: e.dividend_yield ? Number(e.dividend_yield) / 100 : null,

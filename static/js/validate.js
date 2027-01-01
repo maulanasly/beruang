@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { holdingKey, nameOf } from './holdings.js';
 
 // Client-side field checks that mirror the server bounds, so a bad value is
 // caught with a translated, field-named message before the request (the
@@ -25,14 +26,21 @@ export function fieldError(values, rules, locale) {
     return '';
 }
 
-/** First problem in a fund or stock ledger, or ''. */
-export function rowsError(rows, locale) {
+/** First problem in a fund or stock ledger, or ''. `outField` names the
+ *  money-out column for people who typed a negative deposit. */
+export function rowsError(rows, locale, outField) {
+    const keys = rows.map(e => holdingKey(nameOf(e)));
+    const named = keys.some(Boolean);
+    const seen = new Set();
     for (const [i, e] of rows.entries()) {
         const row = i + 1;
         if (String(e.current_value ?? '').trim() === '') return t(locale, 'validate.rowValue', { row });
-        if (['installment_amount', 'new_share_purchases', 'dividends', 'current_value'].some(k => Number(e[k]) < 0)) {
-            return t(locale, 'validate.rowNegative', { row });
+        if (['installment_amount', 'withdrawal', 'dividends', 'current_value'].some(k => Number(e[k]) < 0)) {
+            return t(locale, 'validate.rowNegative', { row, field: outField });
         }
+        // Without names there is no telling which fund or stock a row is.
+        if (!keys[i] && (named || seen.has(e.date))) return t(locale, 'validate.rowName', { row });
+        seen.add(e.date);
     }
     return new Set(rows.map(e => e.date)).size < 2 ? t(locale, 'validate.twoDates') : '';
 }
