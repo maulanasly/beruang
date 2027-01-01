@@ -1,103 +1,63 @@
 name: Build + Deploy
 
-# Release-triggered deployment (stable releases only) + manual dispatch.
-# Cut a GitHub Release (non-prerelease) to ship kalkulator.rayakala.ink.
+# Publishing a stable GitHub Release ships it; the weekday market snapshot ships
+# main. This only uploads the build; turaes picks it up within about a minute.
+# The build store accepts uploads from this file on main only, so a release starts
+# a second run there that builds the release's tag. Renaming this file needs a
+# change on the server too. See docs/DEPLOY.md.
 on:
   release:
     types: [published]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to deploy (empty for the newest main)
+        required: false
 
 env:
   CARGO_TERM_COLOR: always
+  STORE: https://builds.rayakala.ink
+
+permissions: {}
 
 jobs:
+  release:
+    name: start the deploy of this release
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh workflow run deploy.yml -R "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"
+
   build:
-    name: release binary (x86_64)
-    # Drafts never fire `published`; skip prereleases explicitly.
-    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
+    name: build + upload
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache dependencies
-        uses: Swatinem/rust-cache@v2
-
-      - name: Build release
-        run: cargo build --release
-
-      - name: Upload binary
-        uses: actions/upload-artifact@v7
         with:
-          name: beruang-gateway-${{ github.sha }}
-          path: target/release/beruang-gateway
-          retention-days: 14
-
-  deploy:
-    name: copy to VPS + restart
-    needs: build
-    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Download binary
-        uses: actions/download-artifact@v8
-        with:
-          name: beruang-gateway-${{ github.sha }}
-          path: dist
-
-      - name: Setup SSH
-        env:
-          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
-          KNOWN_HOSTS: ${{ secrets.KNOWN_HOSTS }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked --bin beruang-gateway
+      - name: Upload
+        working-directory: target/release
         run: |
           set -euo pipefail
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          # Fail early on a garbage key instead of a cryptic server-side deny.
-          ssh-keygen -y -f ~/.ssh/deploy_key >/dev/null \
-            || { echo "DEPLOY_KEY is not a valid private key" >&2; exit 1; }
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-          # Point every scp/ssh below at the deploy key (ssh never guesses it).
-          printf 'Host %s\n  IdentityFile ~/.ssh/deploy_key\n  IdentitiesOnly yes\n' "$DEPLOY_HOST" >> ~/.ssh/config
-          chmod 600 ~/.ssh/config
-          PORT="${DEPLOY_PORT:-22}"
-          echo "DEPLOY_PORT=$PORT" >> "$GITHUB_ENV"
-          ssh-keygen -F "$DEPLOY_HOST" -f ~/.ssh/known_hosts >/dev/null \
-            || { echo "KNOWN_HOSTS does not contain $DEPLOY_HOST" >&2; exit 1; }
-
-      - name: Copy binary + installer to server
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-        run: |
-          set -euo pipefail
-          chmod +x dist/beruang-gateway scripts/install-release.sh
-          # Unique staging names per run: /tmp is sticky and a previous
-          # root-owned upload would otherwise block the deploy user's scp.
-          SUFFIX="${GITHUB_SHA::8}-${GITHUB_RUN_ID}"
-          echo "STAGE_SUFFIX=$SUFFIX" >> "$GITHUB_ENV"
-          scp -P "${DEPLOY_PORT}" -o BatchMode=yes \
-            dist/beruang-gateway "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/beruang-new-$SUFFIX"
-          scp -P "${DEPLOY_PORT}" -o BatchMode=yes \
-            scripts/install-release.sh "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/install-release-$SUFFIX.sh"
-          scp -P "${DEPLOY_PORT}" -o BatchMode=yes \
-            deploy/beruang.service "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/beruang-$SUFFIX.service"
-
-      - name: Install + restart + healthcheck
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-        run: |
-          set -euo pipefail
-          ssh -p "${DEPLOY_PORT}" -o BatchMode=yes \
-            "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            "sudo bash /tmp/install-release-${STAGE_SUFFIX}.sh /tmp/beruang-new-${STAGE_SUFFIX} /tmp/beruang-${STAGE_SUFFIX}.service && rm -f /tmp/beruang-new-${STAGE_SUFFIX} /tmp/install-release-${STAGE_SUFFIX}.sh /tmp/beruang-${STAGE_SUFFIX}.service"
+          token=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$STORE" | jq -r .value)
+          echo "::add-mask::$token"
+          curl -sS --fail-with-body --retry 3 -T beruang-gateway \
+            -H "Authorization: Bearer $token" \
+            -H "x-sha256: $(sha256sum beruang-gateway | cut -d' ' -f1)" \
+            "$STORE/v1/kalkulator"

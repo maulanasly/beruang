@@ -66,4 +66,4 @@ certbot renew --dry-run
 
 echo "TLS done. Renewals run via the certbot systemd timer:"
 echo "  systemctl list-timers | grep -i certbot"
-echo "Next: keep tcp/8000 off the public firewall; app stays on 127.0.0.1:8000 behind nginx."
+echo "Next: keep tcp/8002 off the public firewall; the app is meant to be used only behind nginx."
