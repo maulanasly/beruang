@@ -2,6 +2,7 @@
 name = "beruang-gateway"
 version = "0.7.5"
 edition = "2021"
+license = "MIT"
 default-run = "beruang-gateway"
 
 [dependencies]

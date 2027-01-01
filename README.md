@@ -39,3 +39,9 @@ Errors are `{"detail": ...}`: 422 bad input · 502 Yahoo failure · 504 timeout.
 
 Stack: Axum · Yahoo Finance REST · Preact + HTM (no bundler). Graphify
 context: `make graphify-query QUERY="..."` / `make graphify-update`.
+
+## License
+
+MIT, see [LICENSE](./LICENSE). The bundled libraries in `static/js/vendor/` keep their
+own licenses: Preact (MIT) and HTM (Apache-2.0). Market data in
+`static/data/snapshot.json` comes from Yahoo Finance and is not covered by this license.
