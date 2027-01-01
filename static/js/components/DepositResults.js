@@ -1,8 +1,8 @@
 import { html } from '../vendor/preact-htm-signals.js';
 import { t } from '../i18n.js';
 import { formatCurrency, formatPercentShort, formatDate } from '../utils.js';
-import { monthsToCsv } from '../deposits.js';
-import { download } from '../ledgerIo.js';
+import { monthRows } from '../deposits.js';
+import { download, toCsv } from '../ledgerIo.js';
 import { MiniBars } from './HomeVisuals.js';
 import { LedgerTable } from './AssetForm.js';
 
@@ -69,7 +69,8 @@ export function DepositResults({ result, settings, onRollover }) {
         ${months.length > 0 && html`<section class="card">
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:space-between">
                 <div class="smallcaps">${tr('monthsTitle')}</div>
-                <button class="btn-ghost btn-sm" onClick=${() => download('term-deposit-interest.csv', monthsToCsv(months), 'text/csv')}>${t(locale, 'io.exportCsv')}</button>
+                <div style="display:flex; gap:8px; flex-wrap:wrap">${[[false, 'io.exportCsv', ''], [true, 'io.exportExcelId', '-excel']].map(([excelId, label, suffix]) => html`<button class="btn-ghost btn-sm"
+                    onClick=${() => download(`term-deposit-interest${suffix}.csv`, toCsv(monthRows(months), col => col > 0, excelId), 'text/csv;charset=utf-8')}>${t(locale, label)}</button>`)}</div>
             </div>
             <${MiniBars} values=${months.map(m => m.net)} titles=${months.map(m => `${monthName(m.month)}: ${cc(m.net)}`)} color="var(--chart-blue)" w=${640} h=${120} />
             <details><summary>${tr('monthsTable')}</summary>

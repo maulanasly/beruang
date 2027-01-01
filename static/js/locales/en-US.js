@@ -334,6 +334,7 @@ export default {
     importTitle: 'Ledger Backup & Restore',
     template: 'Download Template',
     exportCsv: 'Export CSV',
+    exportExcelId: 'Export Excel (Indonesia)',
     exportJson: 'Export JSON',
     pasteCsv: 'Paste CSV or JSON here, or pick a file above',
     confirmImport: 'Confirm Import',
