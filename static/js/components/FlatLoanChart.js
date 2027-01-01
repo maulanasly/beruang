@@ -1,12 +1,12 @@
 import { html } from '../vendor/preact-htm-signals.js';
 import { useChartWidth } from '../chartWidth.js';
 import { t } from '../i18n.js';
-import { formatCurrency, formatCompactCurrency, formatAxis, monthLabel } from '../utils.js';
+import { formatAxis, monthLabel } from '../utils.js';
 
 // Zero-dependency SVG loan chart: remaining balance burning down against
 // cumulative interest paid, month by month. Same SVG pattern as
 // RentBuyChart.js (no npm).
-export function FlatLoanChart({ schedule, totalPayable, settings }) {
+export function FlatLoanChart({ schedule, settings }) {
     const chartW = useChartWidth();
     const locale = settings.locale;
     const rows = Array.isArray(schedule) ? schedule : [];
@@ -45,7 +45,6 @@ export function FlatLoanChart({ schedule, totalPayable, settings }) {
         <div class="muted chart-legend">
             <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-blue)"></span>${balanceLabel}</span>
             <span class="legend-item"><span class="legend-swatch" style="background:var(--chart-orange)"></span>${interestLabel}</span>
-            ${t(locale, 'flatloan.totalPayable')} <span title=${formatCurrency(Number(totalPayable) || 0, locale, settings.currency)}>${formatCompactCurrency(Number(totalPayable) || 0, locale, settings.currency)}</span>
         </div>
     </div>`;
 }
