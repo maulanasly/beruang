@@ -50,7 +50,7 @@ export default {
   form: {
     sharesHeld: 'Shares held',
     date: 'Date',
-    installmentAmount: 'Contribution Amount',
+    installmentAmount: 'Deposit',
     currentValue: 'Current Value',
     stockCode: 'Stock Code',
     newSharePurchases: 'New Share Purchases',
@@ -62,7 +62,7 @@ export default {
   },
   column: {
     date: 'Date',
-    installment: 'Contribution',
+    installment: 'Deposit',
     currentValue: 'Current Value',
     stockCode: 'Stock Code',
     newPurchases: 'New Purchases',
@@ -86,6 +86,7 @@ export default {
     latestAnnualDividend: 'Est. Annual Dividend',
     latestMonthlyDividend: 'Est. Monthly Dividend',
     totalContribution: 'Total Contribution',
+    shortPeriod: 'You have {days} days of data. The yearly XIRR and TWR here are projections if the same result lasted a full year, not what you have earned.',
   },
   chart: {
     month: 'Mo{n}',
@@ -464,10 +465,14 @@ export default {
     int: '{field} must be a whole number.',
     number: '{field} must be a number.',
     debtInstallment: '{debt}: installment times months left ({total}) must cover the principal. Check the numbers.',
+    rowValue: 'Row {row}: enter the Current Value.',
+    rowNegative: 'Row {row}: numbers cannot be negative.',
+    twoDates: 'Enter at least two rows with different dates to calculate a return.',
   },
   summary: {
     totalInstallments: 'Total installments',
     totalContribution: 'Total contribution (installments + purchases)',
+    endingValue: 'Latest value',
   },
   pageTitle: {
     home: 'Beruang: Free Investment Return & Finance Calculators',

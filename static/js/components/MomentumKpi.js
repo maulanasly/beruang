@@ -42,6 +42,8 @@ export function MomentumKpi({ ledger, summary, asset, settings }) {
         ];
     }
 
+    // A yearly rate from a few weeks of data is a projection, not a result.
+    const days = Math.round((Date.parse(latest.date) - Date.parse(rows[0].date)) / 86400000);
     return html`<section class="card">
         <h3 class="smallcaps kpi-strip__title">${t(locale, 'kpi.thisMonthUpdate')}</h3>
         <div class="kpi-strip">
@@ -50,5 +52,6 @@ export function MomentumKpi({ ledger, summary, asset, settings }) {
                 <p class="kpi-strip__value">${c.value}</p>
             </article>`)}
         </div>
+        ${days > 0 && days < 365 && html`<p class="muted card-note">${t(locale, 'kpi.shortPeriod', { days })}</p>`}
     </section>`;
 }

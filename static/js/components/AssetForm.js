@@ -2,20 +2,21 @@ import { html } from '../vendor/preact-htm-signals.js';
 import { formatCurrency, formatPercent, formatRate, formatDate } from '../utils.js';
 import { t } from '../i18n.js';
 
-export function LedgerTable({ rows, settings, columns }) {
+// `stack` turns each row into a labelled card on phones (wide tables).
+export function LedgerTable({ rows, settings, columns, stack }) {
     const locale = settings.locale;
     if (!rows || !rows.length) return html`<p class="muted">${t(locale, 'ledger.empty')}</p>`;
-    return html`<div class="ledger-table-wrap"><table>
+    return html`<div class=${stack ? 'ledger-table-wrap ledger-table--stack' : 'ledger-table-wrap'}><table>
         <thead><tr>${columns.map(c=> html`<th scope="col" class=${c.fmt ? 'num' : null}>${c.label}</th>`)}</tr></thead>
         <tbody>
             ${rows.map(r=> html`<tr>
                 ${columns.map(c=>{
                     const v = r[c.key];
-                    if (v==null) return html`<td class=${c.fmt ? 'num' : null}>-</td>`;
-                    if (c.fmt==='currency') return html`<td class="num">${formatCurrency(v, settings.locale, settings.currency)}</td>`;
-                    if (c.fmt==='percent') return html`<td class="num">${c.key === 'xirr' ? formatRate(v, settings.locale) : formatPercent(v, settings.locale)}</td>`;
-                    if (c.key === 'date' || c.key.endsWith('_date')) return html`<td>${formatDate(v, settings.locale)}</td>`;
-                    return html`<td>${String(v)}</td>`;
+                    const text = v == null ? '-'
+                        : c.fmt === 'currency' ? formatCurrency(v, settings.locale, settings.currency)
+                        : c.fmt === 'percent' ? (c.key === 'xirr' ? formatRate(v, settings.locale) : formatPercent(v, settings.locale))
+                        : c.key === 'date' || c.key.endsWith('_date') ? formatDate(v, settings.locale) : String(v);
+                    return html`<td class=${c.fmt ? 'num' : null} data-label=${c.label}>${text}</td>`;
                 })}
             </tr>`)}
         </tbody>
@@ -29,7 +30,7 @@ export function SummaryCards({ summary, settings, omit = [] }) {
     const labels = {
         xirr: 'kpi.latestXirr', roi: 'glossary.roi', estimated_annual_dividend: 'kpi.latestAnnualDividend',
         estimated_monthly_dividend: 'kpi.latestMonthlyDividend',
-        total_installments: 'summary.totalInstallments', total_contribution: 'summary.totalContribution',
+        ending_value: 'summary.endingValue', total_installments: 'summary.totalInstallments', total_contribution: 'summary.totalContribution',
     };
     // Null figures (e.g. dividend estimates with no yield entered) are
     // dropped rather than shown as a bare dash.

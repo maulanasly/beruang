@@ -299,3 +299,7 @@ ul.debt-order{list-style:none;padding-left:0}
 .ev-table th,.ev-table td{padding-left:4px;padding-right:4px;font-size:.6875rem!important;letter-spacing:0;white-space:normal}
 .ev-table td.num,.ev-table th.num{font-family:inherit;font-variant-numeric:tabular-nums}
 }
+
+@media(max-width:560px){.ledger-table--stack table{min-width:0}.ledger-table--stack,.ledger-table--stack table,.ledger-table--stack tbody{display:block}.ledger-table--stack thead{display:none}
+.ledger-table--stack tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;padding:10px 12px;border-bottom:1px solid var(--hairline)}.ledger-table--stack tr:last-child{border-bottom:0}
+.ledger-table--stack td{display:block;padding:0;border:0;text-align:left;white-space:normal}.ledger-table--stack td::before{content:attr(data-label);display:block;font-family:inherit;font-size:var(--fs-xs);color:var(--muted);font-weight:400}}

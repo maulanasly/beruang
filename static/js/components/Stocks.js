@@ -13,6 +13,7 @@ import { Crumbs } from './Crumbs.js';
 import { RelatedCalcs } from './RelatedCalcs.js';
 import { InfoTip } from './InfoTip.js';
 import { t } from '../i18n.js';
+import { rowsError } from '../validate.js';
 import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink, normalizeLedgerEntries, calcSnapshot } from '../share.js';
 import { ResultsSection, ResultStatus } from './ResultStatus.js';
@@ -160,7 +161,7 @@ export function Stocks({ settings }) {
         persist(next);
     }
     function addRow(){
-        const next = [...entries, { symbol:'BBCA.JK', date:todayIso(), installment_amount:700, new_share_purchases:200, dividends:0, dividend_yield:null, current_value:1000 }];
+        const next = [...entries, { symbol:'BBCA.JK', date:todayIso(), installment_amount:0, new_share_purchases:0, dividends:0, dividend_yield:null, current_value:'' }];
         setEntries(next);
         persist(next);
     }
@@ -222,6 +223,9 @@ export function Stocks({ settings }) {
     async function onCalc(rowsOverride){
         const rows = rowsOverride || entries;
         setLoading(true); setError('');
+        // Show the shared rows even when they can't be calculated; never the
+        // visitor's own rows and result under the shared banner.
+        if (rowsOverride) { setEntries(rowsOverride); setResult(null); }
         if (!rows.length) {
             setLoading(false);
             setError(t(locale, 'error.atLeastOneRow'));
@@ -232,6 +236,8 @@ export function Stocks({ settings }) {
             setError(t(locale, 'error.everyRowDate'));
             return;
         }
+        const invalid = rowsError(rows, locale);
+        if (invalid) { setLoading(false); setError(invalid); return; }
         try{
             const payload = { entries: normalizeLedgerEntries('stocks', rows) };
             const data = await calculateReturns('stocks', payload);
@@ -239,7 +245,6 @@ export function Stocks({ settings }) {
             data.calcSnapshot = calcSnapshot('stocks', rows);
             setResult(data);
             if (!sv.isActive()) { const l=loadLedgers(); l.stocks=rows; l.results.stocks=data; saveLedgers(l); }
-            if (rowsOverride) setEntries(rowsOverride);
             requestAnimationFrame(() => {
                 document.querySelector('[data-results]')?.scrollIntoView();
                 document.getElementById('results-heading')?.focus({ preventScroll: true });
@@ -362,7 +367,7 @@ export function Stocks({ settings }) {
             <${AssetChart} ledger=${result.ledger} asset="stocks" settings=${settings} />
             <h3 class="smallcaps section-label">${t(locale, 'common.summary')}${resultSymbolLabel ? html`<span class="muted"> · ${resultSymbolLabel}</span>` : ''}</h3>
             <${SummaryCards} summary=${result.summary} settings=${settings} omit=${['xirr', 'roi', 'estimated_annual_dividend']} />
-            <${LedgerTable} rows=${result.ledger} settings=${settings} columns=${[
+            <${LedgerTable} stack rows=${result.ledger} settings=${settings} columns=${[
                 {key:'date', label:t(locale, 'column.date')},
                 {key:'installment_amount', label:t(locale, 'column.installment'), fmt:'currency'},
                 {key:'new_share_purchases', label:t(locale, 'column.newPurchases'), fmt:'currency'},
