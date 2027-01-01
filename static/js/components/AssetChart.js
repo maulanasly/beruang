@@ -1,4 +1,5 @@
 import { html } from '../vendor/preact-htm-signals.js';
+import { netMoneyIn } from '../finance.js';
 import { useChartWidth } from '../chartWidth.js';
 import { t } from '../i18n.js';
 import { formatCurrency, formatAxis, formatDate } from '../utils.js';
@@ -6,7 +7,7 @@ import { formatCurrency, formatAxis, formatDate } from '../utils.js';
 // Zero-dependency SVG chart (legacy Vue LineChart parity):
 // per-asset invested-vs-value.
 // Reuses the TrendChart.js SVG pattern (no npm).
-export function AssetChart({ ledger, asset, settings }) {
+export function AssetChart({ ledger, settings }) {
     const chartW = useChartWidth();
     const rows = Array.isArray(ledger) ? ledger : [];
     const locale = settings.locale;
@@ -14,20 +15,8 @@ export function AssetChart({ ledger, asset, settings }) {
 
     const labels = rows.map(r => String(r.date));
     const investedLabel = t(locale, 'chart.seriesInvested');
-    let invested;
-    if (asset === 'stocks') {
-        let running = 0;
-        invested = rows.map(r => {
-            running += (Number(r.installment_amount) || 0) + (Number(r.new_share_purchases) || 0);
-            return running;
-        });
-    } else {
-        let running = 0;
-        invested = rows.map(r => {
-            running += Number(r.installment_amount) || 0;
-            return running;
-        });
-    }
+    let running = 0;
+    const invested = rows.map(r => running += netMoneyIn(r));
     const values = rows.map(r => Number(r.current_value) || 0);
     const valueLabel = t(locale, 'chart.seriesValue');
 

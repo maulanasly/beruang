@@ -80,6 +80,10 @@ pub fn create_router() -> Router {
             axum::routing::post(returns::stocks),
         )
         .route(
+            "/api/v1/holdings/returns",
+            axum::routing::post(returns::holdings),
+        )
+        .route(
             "/api/v1/term-deposits/returns",
             axum::routing::post(returns::term_deposits),
         )

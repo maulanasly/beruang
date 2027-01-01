@@ -28,9 +28,8 @@ export function LedgerTable({ rows, settings, columns, stack }) {
 export function SummaryCards({ summary, settings, omit = [] }) {
     if (!summary) return html``;
     const labels = {
-        xirr: 'kpi.latestXirr', roi: 'glossary.roi', estimated_annual_dividend: 'kpi.latestAnnualDividend',
-        estimated_monthly_dividend: 'kpi.latestMonthlyDividend',
-        ending_value: 'summary.endingValue', total_installments: 'summary.totalInstallments', total_contribution: 'summary.totalContribution',
+        invested: 'holdings.invested', withdrawn: 'holdings.withdrawn', dividends: 'holdings.dividends',
+        ending_value: 'summary.endingValue', profit: 'holdings.profit',
     };
     // Null figures (e.g. dividend estimates with no yield entered) are
     // dropped rather than shown as a bare dash.

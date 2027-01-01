@@ -18,8 +18,8 @@ async function fetchJSON(url, options = {}) {
 
 export async function calculateReturns(asset, payload) {
     const endpoints = {
-        'mutual-funds': `${BASE}/mutual-funds/returns`,
-        'stocks': `${BASE}/stocks/returns`,
+        'mutual-funds': `${BASE}/holdings/returns`,
+        'stocks': `${BASE}/holdings/returns`,
         'term-deposits': `${BASE}/term-deposits/interest`,
     };
     const url = endpoints[asset];

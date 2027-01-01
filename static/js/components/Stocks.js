@@ -1,18 +1,17 @@
 import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
 import { loadLedgers, saveLedgers, saveEntries, SAMPLE_STOCKS } from '../store.js';
 import { calculateReturns, fetchQuote, searchIdx } from '../api.js';
-import { formatCurrency, formatPercent, displaySymbol, errorMessage, todayIso, formatDate } from '../utils.js';
-import { LedgerTable, SummaryCards } from './AssetForm.js';
+import { formatCurrency, formatPercent, displaySymbol, errorMessage, todayIso } from '../utils.js';
+import { HoldingsResults } from './HoldingsResults.js';
 import { DividendFocus } from './DividendFocus.js';
 import { PriceHistory } from './PriceHistory.js';
 import { LedgerIo } from './LedgerIo.js';
-import { MomentumKpi } from './MomentumKpi.js';
-import { AssetChart } from './AssetChart.js';
 import { HowTo } from './HowTo.js';
 import { Crumbs } from './Crumbs.js';
 import { RelatedCalcs } from './RelatedCalcs.js';
 import { InfoTip } from './InfoTip.js';
 import { t } from '../i18n.js';
+import { holdingKey, latestRowOf, upgradeStocks } from '../holdings.js';
 import { rowsError } from '../validate.js';
 import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink, normalizeLedgerEntries, calcSnapshot } from '../share.js';
@@ -36,7 +35,6 @@ export function Stocks({ settings }) {
     const [quoteIsError, setQuoteIsError] = useState(false);
     // Any new status resets the error flag; failures set it right after.
     const setQuoteStatus = (msg) => { setQuoteStatusRaw(msg); setQuoteIsError(false); };
-    const [targetRow, setTargetRow] = useState(null); // null = last row
     const [suggestions, setSuggestions] = useState([]);
     const [showSugg, setShowSugg] = useState(false);
     const [searching, setSearching] = useState(false);
@@ -58,7 +56,7 @@ export function Stocks({ settings }) {
     useEffect(()=> {
         const l=loadLedgers(); setEntries(l.stocks); setResult(l.results.stocks);
         const shared = readSharedState();
-        if (shared) { sv.enter(); onCalc(shared.entries); }
+        if (shared) { sv.enter(); onCalc(upgradeStocks(shared.entries)); }
         return () => clearTimeout(searchTimer);
     }, []);
 
@@ -106,11 +104,6 @@ export function Stocks({ settings }) {
         }
     }
 
-    function targetIndex() {
-        if (targetRow == null || targetRow >= entries.length) return entries.length - 1;
-        return targetRow;
-    }
-
     async function doQuote() {
         if (!quoteSym.trim()) { setQuoteStatus(t(locale, 'market.chooseStockCode')); return; }
         setQuoteLoading(true); setQuoteStatus('');
@@ -121,36 +114,36 @@ export function Stocks({ settings }) {
         finally { setQuoteLoading(false); }
     }
 
-    // current_value is the whole position's value, so a quote only becomes
-    // a value through the row's share count (price × shares). Without a
-    // share count we update symbol + yield and ask for the count instead of
-    // writing a per-share price into a portfolio-value field.
-    function withQuote(e, q) {
-        const shares = Number(e.shares);
-        const next = {
-            ...e,
-            symbol: q.symbol,
-            dividend_yield: q.dividend_yield != null ? (q.dividend_yield * 100).toFixed(2) : e.dividend_yield,
-        };
-        if (shares > 0) next.current_value = String(Math.round(q.price * shares));
-        return { row: next, valued: shares > 0 };
+    // Today's price belongs in a row dated today: written into an older row it
+    // would claim the gain came sooner. Value = price × shares, so without a
+    // share count only the yield is filled in.
+    function withQuote(rows, q) {
+        const today = todayIso();
+        const pct = q.dividend_yield != null ? (q.dividend_yield * 100).toFixed(2) : null;
+        const i = latestRowOf(rows, q.symbol);
+        const fresh = { symbol: q.symbol, date: today, installment_amount: 0, withdrawal: 0, dividends: 0, dividend_yield: pct };
+        if (i < 0) return { rows: [...rows, { ...fresh, current_value: '' }], row: rows.length + 1, valued: false };
+        const old = rows[i];
+        const shares = Number(old.shares);
+        const dividend_yield = pct ?? old.dividend_yield;
+        if (!(shares > 0)) return { rows: rows.map((e, k) => k === i ? { ...e, dividend_yield } : e), row: i + 1, valued: false };
+        const current_value = String(Math.round(q.price * shares));
+        if (String(old.date) < today) {
+            return { rows: [...rows, { ...fresh, symbol: old.symbol, dividend_yield, shares: old.shares, current_value }], row: rows.length + 1, valued: true };
+        }
+        return { rows: rows.map((e, k) => k === i ? { ...e, dividend_yield, current_value } : e), row: i + 1, valued: true };
     }
 
     async function applyLatest() {
         if (!quoteSym.trim()) { setQuoteStatus(t(locale, 'market.chooseStockCode')); return; }
-        const idx = entries.length ? targetIndex() : -1;
-        if (idx < 0) { setQuoteStatus(t(locale, 'market.syncNoSymbols')); return; }
         setQuoteLoading(true); setQuoteStatus('');
         try {
             const q = await fetchQuote(quoteSym.trim());
             setLastQuote(q);
-            const { row, valued } = withQuote(entries[idx], q);
-            const next = entries.map((e, i) => i === idx ? row : e);
-            setEntries(next);
-            persist(next);
-            setQuoteStatus(valued
-                ? t(locale, 'market.updatedRow', { row: idx + 1, symbol: q.symbol, currency: q.currency })
-                : t(locale, 'market.needShares', { row: idx + 1 }));
+            const r = withQuote(entries, q);
+            setEntries(r.rows);
+            persist(r.rows);
+            setQuoteStatus(t(locale, r.valued ? 'market.updatedRow' : 'market.needShares', { row: r.row, symbol: show(q.symbol) }));
         } catch (e) { setQuoteStatus(errorMessage(e, locale)); setQuoteIsError(true); }
         finally { setQuoteLoading(false); }
     }
@@ -161,7 +154,7 @@ export function Stocks({ settings }) {
         persist(next);
     }
     function addRow(){
-        const next = [...entries, { symbol:'BBCA.JK', date:todayIso(), installment_amount:0, new_share_purchases:0, dividends:0, dividend_yield:null, current_value:'' }];
+        const next = [...entries, { symbol: entries[entries.length - 1]?.symbol ?? 'BBCA.JK', date:todayIso(), installment_amount:0, withdrawal:0, dividends:0, dividend_yield:null, current_value:'' }];
         setEntries(next);
         persist(next);
     }
@@ -211,12 +204,11 @@ export function Stocks({ settings }) {
         });
     }
     function applyDividendFocus(symbol, yieldPct) {
-        const idx = targetIndex();
-        if (idx >= 0) {
-            const next = entries.map((e, i) => i === idx ? { ...e, symbol, dividend_yield: yieldPct } : e);
-            setEntries(next);
-            persist(next);
-        }
+        const i = latestRowOf(entries, symbol);
+        const next = i >= 0 ? entries.map((e, k) => k === i ? { ...e, dividend_yield: yieldPct } : e)
+            : [...entries, { symbol, date: todayIso(), installment_amount: 0, withdrawal: 0, dividends: 0, dividend_yield: yieldPct, current_value: '' }];
+        setEntries(next);
+        persist(next);
         setQuoteSym(symbol);
     }
 
@@ -236,7 +228,7 @@ export function Stocks({ settings }) {
             setError(t(locale, 'error.everyRowDate'));
             return;
         }
-        const invalid = rowsError(rows, locale);
+        const invalid = rowsError(rows, locale, t(locale, 'form.sell'));
         if (invalid) { setLoading(false); setError(invalid); return; }
         try{
             const payload = { entries: normalizeLedgerEntries('stocks', rows) };
@@ -252,22 +244,16 @@ export function Stocks({ settings }) {
         }catch(e){ setError(errorMessage(e, locale)); } finally{ setLoading(false); }
     }
     async function syncAll(){
-        const symbols = [...new Set(entries.map(e=>e.symbol).filter(Boolean))];
+        const symbols = [...new Map(entries.filter(e => holdingKey(e.symbol)).map(e => [holdingKey(e.symbol), e.symbol])).values()];
         if(!symbols.length){ setSyncMsg(t(locale, 'market.syncNoSymbols')); return; }
         setSyncing(true); setSyncMsg('');
         let updated = 0, failed = 0, skipped = 0;
-        const next = [...entries];
-        // Only the latest-dated row per symbol is "today"; earlier rows are
-        // history and must keep the values they were recorded with.
-        const latestIdx = (sym) => next.reduce((best, e, i) =>
-            e.symbol === sym && (best < 0 || String(e.date) >= String(next[best].date)) ? i : best, -1);
+        let next = entries;
         for(const sym of symbols){
             try{
-                const q = await fetchQuote(sym);
-                const i = latestIdx(sym);
-                const { row, valued } = withQuote(next[i], q);
-                next[i] = row;
-                if (valued) updated++; else skipped++;
+                const r = withQuote(next, await fetchQuote(sym));
+                next = r.rows;
+                if (r.valued) updated++; else skipped++;
             }catch{ failed++; }
         }
         setEntries(next);
@@ -276,21 +262,16 @@ export function Stocks({ settings }) {
         setSyncMsg(t(locale, 'market.syncSummary', { updated, failed, skipped }));
     }
 
-    const symbols = [...new Set(entries.map(e => e.symbol).filter(s => typeof s === 'string' && s))];
     const stale = !!result?.calcSnapshot && calcSnapshot('stocks', entries) !== result.calcSnapshot;
-    const resultSymbolLabel = symbols.length === 0 ? ''
-        : symbols.length === 1 ? show(symbols[0])
-        : t(locale, 'stock.codesCount', { count: symbols.length });
-
     return html`<div>
         <${Crumbs} locale=${locale} currentKey="nav.stocks" />
         <div class="page-head"><h1>${t(locale, 'nav.stocks')}</h1><p class="muted">${t(locale, 'calc.stSubtitle')} <${InfoTip} locale=${locale} tipKey="glossary.dividendYield" /></p></div>
-        <${HowTo} locale=${locale} startOpen=${!result} steps=${[t(locale,'howto.st1'), t(locale,'howto.st2'), t(locale,'howto.st3')]} />
+        <${HowTo} locale=${locale} startOpen=${!result} steps=${[t(locale,'howto.st1'), t(locale,'howto.existing'), t(locale,'howto.st2'), t(locale,'howto.st3')]} />
         ${sv.active && html`<${SharedBanner} locale=${locale} count=${entries.length} mineCount=${loadLedgers().stocks.length} onSave=${saveShared} onBack=${backToMine} />`}
         <details class="card market-tools" open=${toolsOpen || null} onToggle=${e => setToolsOpen(e.target.open)}>
             <summary>${t(locale, 'market.liveIdxPrice')}</summary>
             <p class="muted" style="font-size:var(--fs-sm)">${t(locale, 'market.helperNote')}</p>
-            <div class="entry-grid" style="--cols:2">
+            <div class="entry-grid" style="--cols:1">
                 <div style="position:relative">
                     <label>${t(locale, 'form.stockCode')}
                         <input value=${quoteSym}
@@ -315,11 +296,6 @@ export function Stocks({ settings }) {
                     <p class="muted" role="status" style="font-size:var(--fs-sm); margin:2px 0 0">${searching ? t(locale, 'market.searching')
                         : showSugg && searched && searched === quoteSym && !suggestions.length ? t(locale, 'market.noMatches') : ''}</p>
                 </div>
-                <label>${t(locale, 'market.targetLedgerRow')}
-                    <select value=${targetIndex()} onChange=${e=>setTargetRow(Number(e.target.value))} style="width:100%">
-                        ${entries.map((e, i) => html`<option value=${i}>${t(locale, 'market.row')} ${i + 1}${e.date ? ` (${formatDate(e.date, locale)})` : ''}</option>`)}
-                    </select>
-                </label>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px">
                 <button class="btn-ghost btn-sm" onClick=${doQuote} disabled=${quoteLoading || !quoteSym.trim()}>${quoteLoading ? t(locale, 'market.fetchingQuote') : t(locale, 'ui.fetchQuote')}</button>
@@ -345,10 +321,10 @@ export function Stocks({ settings }) {
                 <div class="ledger-row__grid">
                     <label>${t(locale, 'form.stockCode')} <input value=${e.symbol||''} onInput=${ev=>upd(idx,'symbol',ev.target.value)} placeholder="BBCA.JK" /></label>
                     <label>${t(locale, 'form.date')} <input type="date" value=${e.date} onInput=${ev=>upd(idx,'date',ev.target.value)} /></label>
-                    <label>${t(locale, 'form.installmentAmount')} <${AmountInput} locale=${locale} value=${e.installment_amount} onInput=${ev=>upd(idx,'installment_amount',ev.target.value)} /></label>
+                    <label>${t(locale, 'form.buy')} <${AmountInput} locale=${locale} value=${e.installment_amount} onInput=${ev=>upd(idx,'installment_amount',ev.target.value)} /></label>
+                    <label>${t(locale, 'form.sell')} <${AmountInput} locale=${locale} value=${e.withdrawal ?? 0} onInput=${ev=>upd(idx,'withdrawal',ev.target.value)} /></label>
                     <label class="ledger-row__key">${t(locale, 'form.currentValue')} <${AmountInput} locale=${locale} value=${e.current_value} onInput=${ev=>upd(idx,'current_value',ev.target.value)} /></label>
-                    <label for=${`st-shares-${idx}`}>${t(locale, 'form.sharesHeld')} <${InfoTip} locale=${locale} tipKey="glossary.sharesHeld" /> <${AmountInput} id=${`st-shares-${idx}`} locale=${locale} value=${e.shares ?? ''} onInput=${ev=>upd(idx,'shares',ev.target.value)} /></label>
-                    <label>${t(locale, 'form.newSharePurchases')} <${AmountInput} locale=${locale} value=${e.new_share_purchases} onInput=${ev=>upd(idx,'new_share_purchases',ev.target.value)} /></label>
+                    <label for=${`st-shares-${idx}`}><span>${t(locale, 'form.sharesHeld')} <${InfoTip} locale=${locale} tipKey="glossary.sharesHeld" /></span> <${AmountInput} id=${`st-shares-${idx}`} locale=${locale} value=${e.shares ?? ''} onInput=${ev=>upd(idx,'shares',ev.target.value)} /></label>
                     <label>${t(locale, 'form.dividends')} <${AmountInput} locale=${locale} value=${e.dividends} onInput=${ev=>upd(idx,'dividends',ev.target.value)} /></label>
                     <label>${t(locale, 'column.dividendYield')} (%) <input type="number" step="0.01" value=${e.dividend_yield??''} onInput=${ev=>upd(idx,'dividend_yield',ev.target.value?ev.target.value:null)} /></label>
                 </div>
@@ -363,20 +339,7 @@ export function Stocks({ settings }) {
             ${error && html`<p style="color:var(--danger)" role="alert">${error}</p>`}
         </div>
         ${result && html`<${ResultsSection} locale=${locale} stale=${stale}>
-            <${MomentumKpi} ledger=${result.ledger} summary=${result.summary} asset="stocks" settings=${settings} />
-            <${AssetChart} ledger=${result.ledger} asset="stocks" settings=${settings} />
-            <h3 class="smallcaps section-label">${t(locale, 'common.summary')}${resultSymbolLabel ? html`<span class="muted"> · ${resultSymbolLabel}</span>` : ''}</h3>
-            <${SummaryCards} summary=${result.summary} settings=${settings} omit=${['xirr', 'roi', 'estimated_annual_dividend']} />
-            <${LedgerTable} stack rows=${result.ledger} settings=${settings} columns=${[
-                {key:'date', label:t(locale, 'column.date')},
-                {key:'installment_amount', label:t(locale, 'column.installment'), fmt:'currency'},
-                {key:'new_share_purchases', label:t(locale, 'column.newPurchases'), fmt:'currency'},
-                {key:'dividends', label:t(locale, 'column.dividends'), fmt:'currency'},
-                {key:'dividend_yield', label:t(locale, 'column.dividendYield'), fmt:'percent'},
-                {key:'estimated_dividend', label:t(locale, 'column.estimatedDividend'), fmt:'currency'},
-                {key:'current_value', label:t(locale, 'column.currentValue'), fmt:'currency'},
-                {key:'mom_return', label:t(locale, 'column.momReturn'), fmt:'percent'},
-            ]} />
+            <${HoldingsResults} result=${result} asset="stocks" settings=${settings} />
         </${ResultsSection}>`}
         <${DividendFocus} settings=${settings} onApply=${applyDividendFocus} />
         ${(result || lastQuote) && html`<${PriceHistory} symbol=${quoteSym} settings=${settings} />`}

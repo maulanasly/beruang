@@ -1,20 +1,31 @@
 // Per-asset CSV/JSON import-export (legacy Vue ledger-I/O parity).
 // Pure functions, no framework.
 import { isOldRow } from './deposits.js';
+import { upgradeStocks } from './holdings.js';
 
 export const ASSET_COLUMNS = {
-    'mutual-funds': ['date', 'installment_amount', 'current_value'],
-    stocks: ['symbol', 'date', 'installment_amount', 'new_share_purchases', 'dividends', 'dividend_yield', 'current_value'],
+    'mutual-funds': ['name', 'date', 'installment_amount', 'withdrawal', 'current_value'],
+    stocks: ['symbol', 'date', 'installment_amount', 'withdrawal', 'dividends', 'dividend_yield', 'shares', 'current_value'],
     'term-deposits': ['date', 'amount', 'interest_rate', 'term_months', 'maturity_date', 'rollover'],
 };
-// Deposit files exported before each row had its own amount and rate; the
-// page and store convert these rows (deposits.js).
-const OLD_TD_COLUMNS = ['date', 'installment_amount', 'current_value', 'term_months', 'maturity_date'];
+// Files exported by earlier versions; old rows are converted by deposits.js
+// and holdings.js.
+const OLD_COLUMNS = {
+    'mutual-funds': ['date', 'installment_amount', 'current_value'],
+    stocks: ['symbol', 'date', 'installment_amount', 'new_share_purchases', 'dividends', 'dividend_yield', 'current_value'],
+    'term-deposits': ['date', 'installment_amount', 'current_value', 'term_months', 'maturity_date'],
+};
+const isOld = (asset, row) => asset === 'term-deposits' ? isOldRow(row)
+    : asset === 'stocks' ? row.new_share_purchases !== undefined : false;
+const upgrade = (asset, rows) => asset === 'stocks' ? upgradeStocks(rows) : rows;
 
 const NUMERIC_FIELDS = new Set([
-    'installment_amount', 'current_value', 'new_share_purchases',
+    'installment_amount', 'current_value', 'new_share_purchases', 'withdrawal', 'shares',
     'dividends', 'dividend_yield', 'term_months', 'amount', 'interest_rate', 'rollover',
 ]);
+
+// Left out of a row when absent, so older rows stay as they were.
+const OPTIONAL = new Set(['name', 'withdrawal', 'shares']);
 
 const HEADER_ALIASES = { 'stock code': 'symbol', symbol: 'symbol' };
 
@@ -41,12 +52,15 @@ export function exportLedgerCsvTemplate(asset) {
     const sample = columns.map(c => {
         if (c === 'date') return '2026-07-31';
         if (c === 'symbol') return 'BBCA';
+        if (c === 'name') return 'Reksa Dana A';
+        if (c === 'shares') return '100';
+        if (c === 'withdrawal' || c === 'dividends' || c === 'dividend_yield') return '0';
         if (c === 'maturity_date') return '2027-07-31';
         if (c === 'term_months') return '12';
         if (c === 'amount') return '10000000';
         if (c === 'interest_rate') return '4';
         if (c === 'rollover') return '0';
-        return '1000';
+        return '1000000';
     }).join(',');
     const header = columns.map(c => (c === 'symbol' ? 'stock code' : c)).join(',');
     return `${header}\n${sample}\n`;
@@ -125,7 +139,7 @@ export function parseLedgerCsv(asset, text) {
     const decimalComma = delimiter === ';';
     const header = parseCsvRow(headerText, delimiter).map(h => h.trim().toLowerCase());
     const resolved = header.map(h => HEADER_ALIASES[h] ?? h);
-    if (asset === 'term-deposits' && resolved.join(',') === OLD_TD_COLUMNS.join(',')) columns = OLD_TD_COLUMNS;
+    if (resolved.join(',') === OLD_COLUMNS[asset]?.join(',')) columns = OLD_COLUMNS[asset];
     if (resolved.join(',') !== columns.join(',')) {
         return { entries: [], errors: [{ line: headerLine + 1, type: 'missingHeader' }] };
     }
@@ -137,7 +151,6 @@ export function parseLedgerCsv(asset, text) {
         columns.forEach((column, i) => {
             const raw = values[i]?.trim() ?? '';
             if (column === 'date' || column === 'maturity_date') entry[column] = raw === '' ? '' : normalizeDate(raw);
-            else if (column === 'symbol') entry[column] = raw;
             else if (NUMERIC_FIELDS.has(column)) entry[column] = parseNumber(raw, decimalComma);
             else entry[column] = raw;
         });
@@ -151,7 +164,7 @@ export function parseLedgerCsv(asset, text) {
         if (rowErrors.length) errors.push(...rowErrors);
         else entries.push(entry);
     });
-    return { entries, errors };
+    return { entries: upgrade(asset, entries), errors };
 }
 
 export function parseLedgerJson(asset, text) {
@@ -164,7 +177,7 @@ export function parseLedgerJson(asset, text) {
     rawEntries.forEach((entry, index) => {
         const line = index + 1;
         const value = entry && typeof entry === 'object' ? entry : {};
-        const columns = asset === 'term-deposits' && isOldRow(value) ? OLD_TD_COLUMNS : columnsFor(asset);
+        const columns = isOld(asset, value) ? [...new Set([...OLD_COLUMNS[asset], ...(asset === 'stocks' ? ['shares'] : [])])] : columnsFor(asset);
         const rowErrors = [];
         if (!isValidDate(value.date)) rowErrors.push({ line, type: 'invalidDate', field: 'date' });
         for (const column of columns) {
@@ -179,13 +192,13 @@ export function parseLedgerJson(asset, text) {
         else {
             const cleaned = { date: value.date };
             columns.forEach(column => {
-                if (column === 'date') return;
+                if (column === 'date' || (OPTIONAL.has(column) && value[column] == null)) return;
                 cleaned[column] = value[column] ?? (NUMERIC_FIELDS.has(column) ? 0 : '');
             });
             entries.push(cleaned);
         }
     });
-    return { entries, errors };
+    return { entries: upgrade(asset, entries), errors };
 }
 
 export function download(filename, text, mime = 'text/plain') {

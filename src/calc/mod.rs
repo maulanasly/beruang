@@ -10,6 +10,7 @@ pub mod deposits;
 pub mod error;
 pub mod ev;
 pub mod flatloan;
+pub mod holdings;
 pub mod mutual;
 pub mod rentbuy;
 pub mod retire;
@@ -29,6 +30,7 @@ pub use flatloan::{
     effective_monthly_rate, flat_loan_comparison, FlatLoanComparison, FlatLoanInput,
     FlatLoanMonthPoint,
 };
+pub use holdings::{holdings_returns, HoldingEntry, HoldingsReturns};
 pub use mutual::{mutual_fund_returns, MutualFundEntry};
 pub use rentbuy::{rent_buy_comparison, RentBuyComparison, RentBuyInput, RentBuyYearPoint};
 pub use retire::{

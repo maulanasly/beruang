@@ -5,7 +5,8 @@ import { calcSnapshot } from '../share.js';
 import { formatCurrency, formatPercent, formatRate, formatDate } from '../utils.js';
 import { t } from '../i18n.js';
 import { InfoTip } from './InfoTip.js';
-import { buildMonthlyReturns, portfolioTwr } from '../finance.js';
+import { buildMonthlyReturns, netMoneyIn, portfolioTwr } from '../finance.js';
+import { estimateHoldings } from '../holdings.js';
 import { estimateTimeline } from '../deposits.js';
 import { GoalsPanel } from './GoalsPanel.js';
 import { PortfolioIo } from './PortfolioIo.js';
@@ -21,12 +22,11 @@ const ASSET_COLORS = {
     'term-deposits': 'var(--chart-green)',
 };
 
-function cumulativeByDate(entries, withPurchases) {
-    const sorted = [...entries].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+function cumulativeByDate(rows) {
     let running = 0;
-    return sorted.map(e => {
-        running += (Number(e.installment_amount) || 0) + (withPurchases ? (Number(e.new_share_purchases) || 0) : 0);
-        return { date: String(e.date), invested: running, value: Number(e.current_value) || 0 };
+    return rows.map(r => {
+        running += netMoneyIn(r);
+        return { date: String(r.date), invested: running, value: Number(r.current_value) || 0 };
     });
 }
 
@@ -68,18 +68,23 @@ export function Overview({ settings }) {
     const tdLedger = tdResult?.timeline || null;
     const tdRows = tdLedger ?? estimateTimeline(tdEntries);
 
-    const mfVal = mfLedger ? Number(lastRow(mfLedger).current_value) || 0
-        : mfEntries.length ? Number(mfEntries[mfEntries.length - 1].current_value) || 0 : 0;
-    const stVal = stLedger ? Number(lastRow(stLedger).current_value) || 0
-        : stEntries.length ? Number(stEntries[stEntries.length - 1].current_value) || 0 : 0;
+    const mfRows = mfLedger ?? estimateHoldings(mfEntries);
+    const stRows = stLedger ?? estimateHoldings(stEntries);
+
+    const mfVal = Number(lastRow(mfRows)?.current_value) || 0;
+    const stVal = Number(lastRow(stRows)?.current_value) || 0;
     const tdVal = tdResult ? tdResult.summary.current_value : Number(lastRow(tdRows)?.current_value) || 0;
     const total = mfVal + stVal + tdVal;
 
-    const mfInv = mfLedger ? sumField(mfLedger, 'installment_amount') : sumField(mfEntries, 'installment_amount');
-    const stInv = stLedger ? sumField(stLedger, 'installment_amount', 'new_share_purchases') : sumField(stEntries, 'installment_amount', 'new_share_purchases');
+    // Money in counts gross; what came back out (withdrawals, dividends) is
+    // part of the profit, so a sold holding still shows what it earned.
+    const mfInv = sumField(mfRows, 'opening_value', 'installment_amount');
+    const stInv = sumField(stRows, 'opening_value', 'installment_amount');
     const tdInv = sumField(tdRows, 'installment_amount');
+    const mfOut = sumField(mfRows, 'withdrawal', 'dividends');
+    const stOut = sumField(stRows, 'withdrawal', 'dividends');
     const totalInv = mfInv + stInv + tdInv;
-    const pnl = total - totalInv;
+    const pnl = total + mfOut + stOut - totalInv;
 
     const mfEst = !mfLedger && mfEntries.length > 0;
     const stEst = !stLedger && stEntries.length > 0;
@@ -98,7 +103,6 @@ export function Overview({ settings }) {
     const editedAny = mfEdited || stEdited || tdEdited;
     const editedText = t(locale, 'overview.edited');
 
-    const stDiv = stLedger ? sumField(stLedger, 'dividends') : null;
     const tdRate = tdResult?.summary?.average_rate ?? null;
     const tdInterest = tdResult && {
         month: tdResult.summary.interest_this_month_net,
@@ -123,9 +127,9 @@ export function Overview({ settings }) {
     const weightedXirr = wSum > 0 ? parts.reduce((s, p) => s + p.xirr * p.value, 0) / wSum : null;
 
     // Union timeline for the trend chart.
-    const mfCum = cumulativeByDate(mfEntries, false);
-    const stCum = cumulativeByDate(stEntries, true);
-    const tdCum = cumulativeByDate(tdRows, false);
+    const mfCum = cumulativeByDate(mfRows);
+    const stCum = cumulativeByDate(stRows);
+    const tdCum = cumulativeByDate(tdRows);
     const dates = [...new Set([...mfCum, ...stCum, ...tdCum].map(r => r.date))].sort();
     function lastAt(cum, date) {
         let out = null;
@@ -136,13 +140,15 @@ export function Overview({ settings }) {
         (lastAt(mfCum, d)?.invested || 0) + (lastAt(stCum, d)?.invested || 0) + (lastAt(tdCum, d)?.invested || 0));
     const valueSeries = dates.map(d =>
         (lastAt(mfCum, d)?.value || 0) + (lastAt(stCum, d)?.value || 0) + (lastAt(tdCum, d)?.value || 0));
-    const monthlyAvg = dates.length >= 2 && totalInv > 0 ? totalInv / Math.max(dates.length - 1, 1) : 0;
+    // Regular pace only: money that was already there isn't a monthly deposit.
+    const added = sumField([...mfRows, ...stRows, ...tdRows], 'installment_amount') - sumField([...mfRows, ...stRows], 'withdrawal');
+    const monthlyAvg = dates.length >= 2 ? Math.max(added, 0) / (dates.length - 1) : 0;
 
     // Cash-flow adjusted monthly returns + time-weighted return (chain-linked,
     // annualized over the entry window) — same formulas as Vue useTwr/useMonthlyReturns.
     const monthly = buildMonthlyReturns({
-        'mutual-funds': mfEntries,
-        stocks: stEntries,
+        'mutual-funds': mfRows,
+        stocks: stRows,
         'term-deposits': tdRows,
     });
     const twr = portfolioTwr(monthly);
@@ -226,7 +232,7 @@ export function Overview({ settings }) {
                 </div>
             </div>`}
             <div class="summary-cards">
-                <div class="card"><div class="smallcaps">${t(locale, 'overview.totalInvested')} <${InfoTip} locale=${locale} tipKey="glossary.capitalInvested" /></div><div class="amount">${formatCurrency(totalInv, locale, settings.currency)}</div></div>
+                <div class="card"><div class="smallcaps">${t(locale, 'overview.totalInvested')} <${InfoTip} locale=${locale} tipKey="glossary.capitalInvested" /></div><div class="amount">${formatCurrency(totalInv, locale, settings.currency)}</div>${mfOut + stOut > 0 && html`<div class="muted" style="font-size:var(--fs-sm)">${t(locale, 'overview.moneyOut')} ${formatCurrency(mfOut + stOut, locale, settings.currency)}</div>`}</div>
                 <div class="card"><div class="smallcaps">${t(locale, 'overview.totalValue')}</div><div class="amount">${formatCurrency(total, locale, settings.currency)}</div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'overview.totalPnl')} <${InfoTip} locale=${locale} tipKey="glossary.pnl" /></div><div class="amount">${formatCurrency(pnl, locale, settings.currency)}</div><div style="margin-top:6px"><span class=${pnl >= 0 ? 'pill-up' : 'pill-down'}>${pnl >= 0 ? '▲ ' : '▼ '}${totalInv ? formatPercent(pnl / totalInv, locale) : '-'}</span></div></div>
                 <div class="card"><div class="smallcaps">${t(locale, 'overview.weightedXirr')} <${InfoTip} locale=${locale} tipKey="glossary.weightedXirr" /></div><div class="amount">${weightedXirr != null ? formatRate(weightedXirr, locale) : (tdRate != null ? html`${formatPercent(tdRate, locale)} <span class="kpi-na">${t(locale, 'overview.depositRate')}</span>` : html`<span class="muted kpi-na">${t(locale, 'overview.needsCalc')}</span>`)}</div></div>
@@ -252,12 +258,12 @@ export function Overview({ settings }) {
         <h2 class="smallcaps section-label">${t(locale, 'overview.perAsset')} <${InfoTip} locale=${locale} tipKey="glossary.roi" /></h2>
         <div class="summary-cards">
             ${[
-                { label: t(locale, 'nav.mutualFunds'), to: '/kalkulator/reksa-dana', value: mfVal, invested: mfInv, extra: mfEdited ? editedText : (mfEst ? t(locale, 'overview.estimated') : null) },
-                { label: t(locale, 'nav.stocks'), to: '/kalkulator/saham', value: stVal, invested: stInv, div: stDiv, extra: stEdited ? editedText : (stEst ? t(locale, 'overview.estimated') : null) },
-                { label: t(locale, 'nav.termDeposits'), to: '/kalkulator/deposito', value: tdVal, invested: tdInv, extra: tdEdited ? editedText : (tdEst ? t(locale, 'overview.estimated') : null) },
+                { label: t(locale, 'nav.mutualFunds'), to: '/kalkulator/reksa-dana', value: mfVal, invested: mfInv, out: mfOut, extra: mfEdited ? editedText : (mfEst ? t(locale, 'overview.estimated') : null) },
+                { label: t(locale, 'nav.stocks'), to: '/kalkulator/saham', value: stVal, invested: stInv, out: stOut, extra: stEdited ? editedText : (stEst ? t(locale, 'overview.estimated') : null) },
+                { label: t(locale, 'nav.termDeposits'), to: '/kalkulator/deposito', value: tdVal, invested: tdInv, out: 0, extra: tdEdited ? editedText : (tdEst ? t(locale, 'overview.estimated') : null) },
             ].map(a => {
-                const roi = a.invested > 0 ? (a.value - a.invested) / a.invested : null;
-                return html`<div class="card"><div class="smallcaps"><a href=${a.to} onClick=${e=>go(e,a.to)}>${a.label}</a></div><div class="amount">${formatCurrency(a.value, settings.locale, settings.currency)}</div><div class="asset-roi"><span class="muted">${t(locale, 'overview.returnLabel')}</span> ${roi != null ? formatPercent(roi, settings.locale) : '-'}</div><div class="muted" style="font-size:var(--fs-sm)">${t(locale, 'overview.invested')} ${formatCurrency(a.invested, settings.locale, settings.currency)}</div>${a.div != null && a.div > 0 ? html`<div class="muted" style="font-size:var(--fs-sm)">${t(locale, 'column.dividends')}: ${formatCurrency(a.div, settings.locale, settings.currency)}</div>` : ''}${a.extra ? html`<div class="muted" style="font-size:var(--fs-sm)">⚠ ${a.extra}</div>` : ''}</div>`;
+                const roi = a.invested > 0 ? (a.value + a.out - a.invested) / a.invested : null;
+                return html`<div class="card"><div class="smallcaps"><a href=${a.to} onClick=${e=>go(e,a.to)}>${a.label}</a></div><div class="amount">${formatCurrency(a.value, settings.locale, settings.currency)}</div><div class="asset-roi"><span class="muted">${t(locale, 'overview.returnLabel')}</span> ${roi != null ? formatPercent(roi, settings.locale) : '-'}</div><div class="muted" style="font-size:var(--fs-sm)">${t(locale, 'overview.invested')} ${formatCurrency(a.invested, settings.locale, settings.currency)}</div>${a.out > 0 ? html`<div class="muted" style="font-size:var(--fs-sm)">${t(locale, 'overview.moneyOut')} ${formatCurrency(a.out, settings.locale, settings.currency)}</div>` : ''}${a.extra ? html`<div class="muted" style="font-size:var(--fs-sm)">⚠ ${a.extra}</div>` : ''}</div>`;
             })}
         </div>
         <${GoalsPanel} settings=${settings} totalValue=${total} monthlyAvg=${monthlyAvg} />

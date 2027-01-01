@@ -1,4 +1,5 @@
 import { urlLocale } from './router.js';
+import { upgradeStocks } from './holdings.js';
 import { isOldRow, upgradeDeposits } from './deposits.js';
 
 const SETTINGS_KEY = 'beruang.settings';
@@ -10,8 +11,6 @@ export const GOALS_ASSETS = ['mutual-funds', 'stocks', 'term-deposits'];
 
 // Example ledgers are realistic IDR monthly contributions (Rp1jt/month)
 // so first-run and "Try with example" results read as plausible returns.
-// Stocks: the opening buy is the contribution; later monthly buys go in
-// new_share_purchases, the only cash flow the oracle MoM nets out.
 const DEFAULT_MF = [
     { date: '2025-11-30', installment_amount: 1000000, current_value: 1000000 },
     { date: '2025-12-31', installment_amount: 1000000, current_value: 2009000 },
@@ -27,12 +26,12 @@ const DEFAULT_MF = [
     { date: '2026-10-31', installment_amount: 1000000, current_value: 12266000 },
 ];
 const DEFAULT_STOCKS = [
-    { symbol: 'BBCA.JK', date: '2026-05-31', installment_amount: 1000000, new_share_purchases: 0, dividends: 0, dividend_yield: null, current_value: 1000000 },
-    { symbol: 'BBCA.JK', date: '2026-06-30', installment_amount: 0, new_share_purchases: 1000000, dividends: 0, dividend_yield: null, current_value: 2021000 },
-    { symbol: 'BBCA.JK', date: '2026-07-31', installment_amount: 0, new_share_purchases: 1000000, dividends: 0, dividend_yield: null, current_value: 2985000 },
-    { symbol: 'BBCA.JK', date: '2026-08-31', installment_amount: 0, new_share_purchases: 1000000, dividends: 0, dividend_yield: null, current_value: 4060000 },
-    { symbol: 'BBCA.JK', date: '2026-09-30', installment_amount: 0, new_share_purchases: 1000000, dividends: 42000, dividend_yield: null, current_value: 5032000 },
-    { symbol: 'BBCA.JK', date: '2026-10-31', installment_amount: 0, new_share_purchases: 1000000, dividends: 0, dividend_yield: null, current_value: 5957000 },
+    { symbol: 'BBCA.JK', date: '2026-05-31', installment_amount: 1000000, dividends: 0, dividend_yield: null, current_value: 1000000 },
+    { symbol: 'BBCA.JK', date: '2026-06-30', installment_amount: 1000000, dividends: 0, dividend_yield: null, current_value: 2021000 },
+    { symbol: 'BBCA.JK', date: '2026-07-31', installment_amount: 1000000, dividends: 0, dividend_yield: null, current_value: 2985000 },
+    { symbol: 'BBCA.JK', date: '2026-08-31', installment_amount: 1000000, dividends: 0, dividend_yield: null, current_value: 4060000 },
+    { symbol: 'BBCA.JK', date: '2026-09-30', installment_amount: 1000000, dividends: 42000, dividend_yield: null, current_value: 5032000 },
+    { symbol: 'BBCA.JK', date: '2026-10-31', installment_amount: 1000000, dividends: 0, dividend_yield: null, current_value: 5957000 },
 ];
 const DEFAULT_TD = [
     { date: '2026-09-30', amount: 10000000, interest_rate: 4, term_months: 12, maturity_date: '', rollover: 0 },
@@ -116,10 +115,14 @@ export function loadLedgers() {
     const results = s?.results ?? { 'mutual-funds': null, stocks: null, 'term-deposits': null };
     return {
         'mutual-funds': s?.['mutual-funds'] ?? DEFAULT_MF.map(e => ({ ...e })),
-        stocks: s?.stocks ?? DEFAULT_STOCKS.map(e => ({ ...e })),
+        stocks: s?.stocks ? upgradeStocks(s.stocks) : DEFAULT_STOCKS.map(e => ({ ...e })),
         'term-deposits': { entries: readDeposits(s) },
-        // Results from the old compounding calculation can't be shown anymore.
-        results: results['term-deposits']?.timeline ? results : { ...results, 'term-deposits': null },
+        // Results from older calculations can't be shown anymore.
+        results: {
+            'mutual-funds': results['mutual-funds']?.holdings ? results['mutual-funds'] : null,
+            stocks: results.stocks?.holdings ? results.stocks : null,
+            'term-deposits': results['term-deposits']?.timeline ? results['term-deposits'] : null,
+        },
     };
 }
 export function saveLedgers(ledgers) { save(LEDGERS_KEY, ledgers); }

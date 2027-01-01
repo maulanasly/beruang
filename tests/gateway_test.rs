@@ -583,6 +583,38 @@ async fn deposit_interest_matches_model() {
     assert!(response_body_json(bad).await["detail"].is_string());
 }
 
+/// Holdings: two stocks combine, and bad input keeps the 422 shape.
+#[tokio::test]
+async fn holdings_returns_combine_holdings() {
+    let post = |payload: serde_json::Value| {
+        beruang_gateway::routes::create_router().oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/holdings/returns")
+                .header("content-type", "application/json")
+                .body(Body::from(payload.to_string()))
+                .unwrap(),
+        )
+    };
+    let response = post(serde_json::json!({"entries": [
+        {"name": "BBCA", "date": "2026-01-01", "installment_amount": 1e7, "current_value": 1e7},
+        {"name": "TLKM", "date": "2026-01-01", "installment_amount": 5e7, "current_value": 5e7},
+        {"name": "BBCA", "date": "2027-01-01", "current_value": 1.1e7},
+        {"name": "TLKM", "date": "2027-01-01", "withdrawal": 5.5e7, "current_value": 0.0},
+    ]}))
+    .await
+    .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = response_body_json(response).await;
+    assert!((body["summary"]["xirr"].as_f64().unwrap() - 0.1).abs() < 1e-7);
+    assert_eq!(body["summary"]["ending_value"], 1.1e7);
+    assert_eq!(body["holdings"].as_array().unwrap().len(), 2);
+
+    let bad = post(serde_json::json!({"entries": []})).await.unwrap();
+    assert_eq!(bad.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(response_body_json(bad).await["detail"].is_string());
+}
+
 /// EV comparison: typical ID inputs break even; bad input keeps 422 shape.
 #[tokio::test]
 async fn ev_comparison_matches_model() {
