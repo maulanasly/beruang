@@ -3,6 +3,7 @@ import { loadLedgers, saveLedgers, saveEntries, SAMPLE_MF } from '../store.js';
 import { calculateReturns } from '../api.js';
 import { t } from '../i18n.js';
 import { errorMessage, todayIso } from '../utils.js';
+import { rowsError } from '../validate.js';
 import { AmountInput } from './AmountInput.js';
 import { readSharedState, ShareLink, normalizeLedgerEntries, calcSnapshot } from '../share.js';
 import { LedgerTable, SummaryCards } from './AssetForm.js';
@@ -41,7 +42,7 @@ export function MutualFunds({ settings }) {
         persist(next);
     }
     function addRow(){
-        const next = [...entries, { date:todayIso(), installment_amount:1000, current_value:1000 }];
+        const next = [...entries, { date:todayIso(), installment_amount:0, current_value:'' }];
         setEntries(next);
         persist(next);
     }
@@ -94,6 +95,9 @@ export function MutualFunds({ settings }) {
     async function onCalc(rowsOverride){
         const rows = rowsOverride || entries;
         setLoading(true); setError('');
+        // Show the shared rows even when they can't be calculated; never the
+        // visitor's own rows and result under the shared banner.
+        if (rowsOverride) { setEntries(rowsOverride); setResult(null); }
         if (!rows.length) {
             setLoading(false);
             setError(t(settings.locale, 'error.atLeastOneRow'));
@@ -104,6 +108,8 @@ export function MutualFunds({ settings }) {
             setError(t(settings.locale, 'error.everyRowDate'));
             return;
         }
+        const invalid = rowsError(rows, settings.locale);
+        if (invalid) { setLoading(false); setError(invalid); return; }
         try{
             const payload = { entries: normalizeLedgerEntries('mutual-funds', rows) };
             const data = await calculateReturns('mutual-funds', payload);
@@ -111,7 +117,6 @@ export function MutualFunds({ settings }) {
             data.calcSnapshot = calcSnapshot('mutual-funds', rows);
             setResult(data);
             if (!sv.isActive()) { const ledgers = loadLedgers(); ledgers['mutual-funds']=rows; ledgers.results['mutual-funds']=data; saveLedgers(ledgers); }
-            if (rowsOverride) setEntries(rowsOverride);
             requestAnimationFrame(() => {
                 document.querySelector('[data-results]')?.scrollIntoView();
                 document.getElementById('results-heading')?.focus({ preventScroll: true });
@@ -147,7 +152,7 @@ export function MutualFunds({ settings }) {
             <${MomentumKpi} ledger=${result.ledger} summary=${result.summary} asset="mutual-funds" settings=${settings} />
             <${AssetChart} ledger=${result.ledger} asset="mutual-funds" settings=${settings} />
             <${SummaryCards} summary=${result.summary} settings=${settings} omit=${['xirr']} />
-            <${LedgerTable} rows=${result.ledger} settings=${settings} columns=${[
+            <${LedgerTable} stack rows=${result.ledger} settings=${settings} columns=${[
                 {key:'date', label:t(locale, 'column.date')},
                 {key:'installment_amount', label:t(locale, 'column.installment'), fmt:'currency'},
                 {key:'current_value', label:t(locale, 'column.currentValue'), fmt:'currency'},

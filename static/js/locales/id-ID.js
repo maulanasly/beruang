@@ -50,7 +50,7 @@ export default {
   form: {
     sharesHeld: 'Lembar dimiliki',
     date: 'Tanggal',
-    installmentAmount: 'Jumlah Cicilan',
+    installmentAmount: 'Setoran',
     currentValue: 'Nilai Saat Ini',
     stockCode: 'Kode Saham',
     newSharePurchases: 'Pembelian Saham Baru',
@@ -62,7 +62,7 @@ export default {
   },
   column: {
     date: 'Tanggal',
-    installment: 'Cicilan',
+    installment: 'Setoran',
     currentValue: 'Nilai Saat Ini',
     stockCode: 'Kode Saham',
     newPurchases: 'Pembelian Baru',
@@ -85,6 +85,7 @@ export default {
     latestAnnualDividend: 'Est. Dividen Tahunan',
     latestMonthlyDividend: 'Est. Dividen Bulanan',
     totalContribution: 'Total Kontribusi',
+    shortPeriod: 'Datanya baru {days} hari. XIRR dan TWR per tahun di sini adalah proyeksi jika hasil yang sama berlanjut setahun penuh, bukan hasil yang sudah kamu dapat.',
   },
   chart: {
     month: 'Bln{n}',
@@ -463,10 +464,14 @@ export default {
     int: '{field} harus bilangan bulat.',
     number: '{field} harus diisi dengan angka.',
     debtInstallment: '{debt}: cicilan dikali sisa bulan ({total}) harus menutup sisa pokok. Periksa lagi angkanya.',
+    rowValue: 'Baris {row}: isi Nilai Saat Ini.',
+    rowNegative: 'Baris {row}: angka tidak boleh negatif.',
+    twoDates: 'Isi minimal dua baris dengan tanggal berbeda agar return bisa dihitung.',
   },
   summary: {
     totalInstallments: 'Total setoran',
     totalContribution: 'Total modal (setoran + pembelian)',
+    endingValue: 'Nilai terakhir',
   },
   pageTitle: {
     home: 'Beruang: Kalkulator Return Investasi, Kredit & Pensiun',

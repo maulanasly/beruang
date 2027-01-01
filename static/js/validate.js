@@ -24,3 +24,15 @@ export function fieldError(values, rules, locale) {
     }
     return '';
 }
+
+/** First problem in a fund or stock ledger, or ''. */
+export function rowsError(rows, locale) {
+    for (const [i, e] of rows.entries()) {
+        const row = i + 1;
+        if (String(e.current_value ?? '').trim() === '') return t(locale, 'validate.rowValue', { row });
+        if (['installment_amount', 'new_share_purchases', 'dividends', 'current_value'].some(k => Number(e[k]) < 0)) {
+            return t(locale, 'validate.rowNegative', { row });
+        }
+    }
+    return new Set(rows.map(e => e.date)).size < 2 ? t(locale, 'validate.twoDates') : '';
+}
