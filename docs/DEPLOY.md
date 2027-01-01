@@ -11,7 +11,7 @@ Sites: `kalkulator.rayakala.ink` (canonical) and `hitung.rayakala.id`, through n
 | Ship | merge to `main`, then `make release VERSION=x.y.z`; live a few minutes later |
 | Ship without a release | Actions, `Build + Deploy`, `Run workflow` on `main` |
 | Last build | on the Pi: `turaes app follow kalkulator` |
-| Undo a deploy | **Roll back** in the turaes dashboard, or on the Pi: `turaes app rollback kalkulator` |
+| Undo a deploy | see [Undo a bad release](#undo-a-bad-release) |
 | Changed `deploy/turaes.yaml` | on the Pi: `turaes apply -f turaes.yaml`, then `turaes app deploy kalkulator` |
 | Logs | on the server: `journalctl -u kalkulator -f` |
 
@@ -24,6 +24,43 @@ goes back to the one before. turaes shows the commit of `main` that started the 
 which can be newer than the release it built.
 
 On the Pi, load turaes' settings first, as root: `set -a; . /etc/turaes/turaes.env`.
+
+## Undo a bad release
+
+**1. Stop the daily deploy first.** The market snapshot deploys all of `main` at about
+18:00 WIB every weekday, which would bring the bad release back:
+
+```bash
+gh workflow disable market-snapshot.yml
+```
+
+**2. Go back**, one of:
+
+- **Fastest, no build:** **Roll back** in the turaes dashboard, or on the Pi
+  `turaes app rollback kalkulator`. This goes to the previous *build*, which can be a
+  snapshot deploy that already has the same problem. To choose, use the Deployments tab.
+  A second **Roll back** returns to the bad build.
+- **To a known release, from any machine with `gh`:** builds that tag again and deploys
+  it, in about two minutes:
+
+  ```bash
+  gh workflow run deploy.yml --ref main -f tag=v0.16.1
+  ```
+
+**3. Check** `curl https://kalkulator.rayakala.ink/health` and open the page that was
+broken. The commit is in the asset links:
+`curl -s https://kalkulator.rayakala.ink/ | grep -o 'app.js?v=[^"]*'`.
+
+**4. Fix `main`:** revert the change (`git revert -m 1 <merge commit>`) through a PR,
+release it, then start the daily deploy again:
+
+```bash
+gh workflow enable market-snapshot.yml
+```
+
+Until then, do not run `Build + Deploy` without a tag: that also ships `main`.
+Going back never loses user data, which lives in each browser. Records saved by the
+newer version may use fields the older one does not know.
 
 ## DNS
 
