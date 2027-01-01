@@ -146,8 +146,8 @@ fn page_meta(path: &str) -> Option<PageMeta> {
         "rent-vs-buy" | "kalkulator/sewa-vs-beli" | "calculators/rent-vs-buy" => PageMeta {
             title_id: "Kalkulator Sewa vs Beli Rumah · Beruang",
             title_en: "Rent vs Buy House Calculator · Beruang",
-            desc_id: "Bandingkan kas sewa dengan cicilan KPR dan lihat grafik salip kumulatif beserta tahun impasnya.",
-            desc_en: "Compare renting cash against mortgage payments with a cumulative crossover chart and break-even year.",
+            desc_id: "Beli rumah atau sewa dan investasikan selisihnya? Bandingkan kekayaan akhirnya sesuai lama tinggal, bunga KPR, dan kenaikan harga rumah.",
+            desc_en: "Buy a home, or rent and invest the difference? Compare where each leaves you for your length of stay, mortgage rate, and home price growth.",
             canonical: "/kalkulator/sewa-vs-beli",
             hreflang_en: Some("/calculators/rent-vs-buy"),
             og_image: "og-sewa-vs-beli.png",

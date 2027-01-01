@@ -4,7 +4,7 @@ import { t } from '../i18n.js';
 import { formatCurrency, formatCompactCurrency, formatAxis, yearLabel } from '../utils.js';
 
 // Zero-dependency SVG crossover chart: cumulative cash paid buying vs
-// renting over the tenor, with a breakeven marker when the lines cross.
+// renting over the stay, with a breakeven marker when the lines cross.
 // Reuses the TrendChart.js SVG pattern (no npm).
 export function RentBuyChart({ schedule, breakEvenMonths, settings }) {
     const chartW = useChartWidth();
