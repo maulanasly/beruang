@@ -1877,9 +1877,9 @@ dependencies = [
 
 [[package]]
 name = "tonggeret"
-version = "0.3.1"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ecfac16e507c13d9b9928cf9cdcd2086671276289d3d529e7acad4212c271165"
+checksum = "96c12ebd810fe3867397fb689a7335d47add5397a828c6b0143b8bf997fae9cc"
 dependencies = [
  "axum",
  "prometheus",

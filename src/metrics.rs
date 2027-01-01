@@ -6,7 +6,7 @@
 //! `/metrics` answers 503, the app itself keeps serving.
 //!
 //! Visitor counting (`visitors_total{region}` + `unique_visitors_estimate{region}`)
-//! rides on tonggeret 0.3's HyperLogLog tracker: identity is the first
+//! rides on tonggeret's HyperLogLog tracker: identity is the first
 //! `X-Forwarded-For` entry (else the `ConnectInfo` peer, else `"direct"`)
 //! plus `User-Agent`, hashed only — raw identifiers are never stored.
 //! Regions come from CDN country headers (`CF-IPCountry` →
