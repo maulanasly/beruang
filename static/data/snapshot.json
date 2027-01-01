@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-31",
+  "as_of": "2027-01-01",
   "histories": {
     "ADRO.JK": [
       {
@@ -3851,7 +3851,7 @@
     ],
     "BBCA.JK": [
       {
-        "close": 7637.08935546875,
+        "close": 7637.0888671875,
         "date": "2025-12-30"
       },
       {
@@ -3859,7 +3859,7 @@
         "date": "2026-01-02"
       },
       {
-        "close": 7637.08935546875,
+        "close": 7637.0888671875,
         "date": "2026-01-05"
       },
       {
@@ -3867,7 +3867,7 @@
         "date": "2026-01-06"
       },
       {
-        "close": 7708.02197265625,
+        "close": 7708.021484375,
         "date": "2026-01-07"
       },
       {
@@ -3883,7 +3883,7 @@
         "date": "2026-01-12"
       },
       {
-        "close": 7637.08935546875,
+        "close": 7637.0888671875,
         "date": "2026-01-13"
       },
       {
@@ -3891,7 +3891,7 @@
         "date": "2026-01-14"
       },
       {
-        "close": 7637.08935546875,
+        "close": 7637.0888671875,
         "date": "2026-01-15"
       },
       {
@@ -3927,11 +3927,11 @@
         "date": "2026-01-28"
       },
       {
-        "close": 6809.541015625,
+        "close": 6809.54052734375,
         "date": "2026-01-29"
       },
       {
-        "close": 6998.6943359375,
+        "close": 6998.69482421875,
         "date": "2026-01-30"
       },
       {
@@ -3959,7 +3959,7 @@
         "date": "2026-02-09"
       },
       {
-        "close": 7069.626953125,
+        "close": 7069.62744140625,
         "date": "2026-02-10"
       },
       {
@@ -3967,15 +3967,15 @@
         "date": "2026-02-11"
       },
       {
-        "close": 6927.76171875,
+        "close": 6927.76220703125,
         "date": "2026-02-12"
       },
       {
-        "close": 6809.541015625,
+        "close": 6809.54052734375,
         "date": "2026-02-13"
       },
       {
-        "close": 6880.4736328125,
+        "close": 6880.47314453125,
         "date": "2026-02-18"
       },
       {
@@ -3987,7 +3987,7 @@
         "date": "2026-02-20"
       },
       {
-        "close": 6904.1171875,
+        "close": 6904.11767578125,
         "date": "2026-02-23"
       },
       {
@@ -3995,11 +3995,11 @@
         "date": "2026-02-24"
       },
       {
-        "close": 6927.76171875,
+        "close": 6927.76220703125,
         "date": "2026-02-25"
       },
       {
-        "close": 6904.1171875,
+        "close": 6904.11767578125,
         "date": "2026-02-26"
       },
       {
@@ -4015,11 +4015,11 @@
         "date": "2026-03-03"
       },
       {
-        "close": 6502.16552734375,
+        "close": 6502.166015625,
         "date": "2026-03-04"
       },
       {
-        "close": 6714.9638671875,
+        "close": 6714.96337890625,
         "date": "2026-03-05"
       },
       {
@@ -4027,23 +4027,23 @@
         "date": "2026-03-06"
       },
       {
-        "close": 6502.16552734375,
+        "close": 6502.166015625,
         "date": "2026-03-09"
       },
       {
-        "close": 6596.74267578125,
+        "close": 6596.7421875,
         "date": "2026-03-10"
       },
       {
-        "close": 6454.876953125,
+        "close": 6454.87646484375,
         "date": "2026-03-11"
       },
       {
-        "close": 6525.8095703125,
+        "close": 6525.81005859375,
         "date": "2026-03-12"
       },
       {
-        "close": 6502.16552734375,
+        "close": 6502.166015625,
         "date": "2026-03-13"
       },
       {
@@ -4055,15 +4055,15 @@
         "date": "2026-03-17"
       },
       {
-        "close": 6525.8095703125,
+        "close": 6525.81005859375,
         "date": "2026-03-25"
       },
       {
-        "close": 6502.16552734375,
+        "close": 6502.166015625,
         "date": "2026-03-26"
       },
       {
-        "close": 6336.65576171875,
+        "close": 6336.6552734375,
         "date": "2026-03-27"
       },
       {
@@ -4139,7 +4139,7 @@
         "date": "2026-04-23"
       },
       {
-        "close": 5972.38916015625,
+        "close": 5972.3896484375,
         "date": "2026-04-24"
       },
       {
@@ -4155,11 +4155,11 @@
         "date": "2026-04-29"
       },
       {
-        "close": 5774.95458984375,
+        "close": 5774.955078125,
         "date": "2026-04-30"
       },
       {
-        "close": 5824.31396484375,
+        "close": 5824.3134765625,
         "date": "2026-05-04"
       },
       {
@@ -4179,19 +4179,19 @@
         "date": "2026-05-08"
       },
       {
-        "close": 6071.1064453125,
+        "close": 6071.10595703125,
         "date": "2026-05-11"
       },
       {
-        "close": 6046.4267578125,
+        "close": 6046.42724609375,
         "date": "2026-05-12"
       },
       {
-        "close": 6021.74755859375,
+        "close": 6021.748046875,
         "date": "2026-05-13"
       },
       {
-        "close": 6046.4267578125,
+        "close": 6046.42724609375,
         "date": "2026-05-18"
       },
       {
@@ -4207,11 +4207,11 @@
         "date": "2026-05-21"
       },
       {
-        "close": 5824.31396484375,
+        "close": 5824.3134765625,
         "date": "2026-05-22"
       },
       {
-        "close": 6021.74755859375,
+        "close": 6021.748046875,
         "date": "2026-05-25"
       },
       {
@@ -4227,7 +4227,7 @@
         "date": "2026-06-02"
       },
       {
-        "close": 5454.1240234375,
+        "close": 5454.12451171875,
         "date": "2026-06-03"
       },
       {
@@ -4235,7 +4235,7 @@
         "date": "2026-06-04"
       },
       {
-        "close": 5009.896484375,
+        "close": 5009.89697265625,
         "date": "2026-06-05"
       },
       {
@@ -6745,7 +6745,7 @@
         "date": "2026-01-02"
       },
       {
-        "close": 4477.84228515625,
+        "close": 4477.8427734375,
         "date": "2026-01-05"
       },
       {
@@ -6765,7 +6765,7 @@
         "date": "2026-01-09"
       },
       {
-        "close": 4315.01123046875,
+        "close": 4315.01171875,
         "date": "2026-01-12"
       },
       {
@@ -6773,7 +6773,7 @@
         "date": "2026-01-13"
       },
       {
-        "close": 4378.3349609375,
+        "close": 4378.33447265625,
         "date": "2026-01-14"
       },
       {
@@ -6781,7 +6781,7 @@
         "date": "2026-01-15"
       },
       {
-        "close": 4523.07275390625,
+        "close": 4523.0732421875,
         "date": "2026-01-19"
       },
       {
@@ -6793,7 +6793,7 @@
         "date": "2026-01-21"
       },
       {
-        "close": 4504.98046875,
+        "close": 4504.98095703125,
         "date": "2026-01-22"
       },
       {
@@ -6821,15 +6821,15 @@
         "date": "2026-01-30"
       },
       {
-        "close": 4342.14990234375,
+        "close": 4342.150390625,
         "date": "2026-02-02"
       },
       {
-        "close": 4369.28857421875,
+        "close": 4369.2880859375,
         "date": "2026-02-03"
       },
       {
-        "close": 4523.07275390625,
+        "close": 4523.0732421875,
         "date": "2026-02-04"
       },
       {
@@ -6841,7 +6841,7 @@
         "date": "2026-02-06"
       },
       {
-        "close": 4523.07275390625,
+        "close": 4523.0732421875,
         "date": "2026-02-09"
       },
       {
@@ -6861,7 +6861,7 @@
         "date": "2026-02-13"
       },
       {
-        "close": 4771.84228515625,
+        "close": 4771.841796875,
         "date": "2026-02-18"
       },
       {
@@ -6873,11 +6873,11 @@
         "date": "2026-02-20"
       },
       {
-        "close": 4771.84228515625,
+        "close": 4771.841796875,
         "date": "2026-02-23"
       },
       {
-        "close": 4862.3037109375,
+        "close": 4862.30322265625,
         "date": "2026-02-24"
       },
       {
@@ -6889,7 +6889,7 @@
         "date": "2026-02-26"
       },
       {
-        "close": 4771.84228515625,
+        "close": 4771.841796875,
         "date": "2026-02-27"
       },
       {
@@ -6901,7 +6901,7 @@
         "date": "2026-03-03"
       },
       {
-        "close": 4504.98046875,
+        "close": 4504.98095703125,
         "date": "2026-03-04"
       },
       {
@@ -6909,7 +6909,7 @@
         "date": "2026-03-05"
       },
       {
-        "close": 4504.98046875,
+        "close": 4504.98095703125,
         "date": "2026-03-06"
       },
       {
@@ -6925,11 +6925,11 @@
         "date": "2026-03-11"
       },
       {
-        "close": 4486.88818359375,
+        "close": 4486.888671875,
         "date": "2026-03-12"
       },
       {
-        "close": 4296.9189453125,
+        "close": 4296.91943359375,
         "date": "2026-03-13"
       },
       {
@@ -6941,11 +6941,11 @@
         "date": "2026-03-17"
       },
       {
-        "close": 4495.93408203125,
+        "close": 4495.9345703125,
         "date": "2026-03-25"
       },
       {
-        "close": 4378.3349609375,
+        "close": 4378.33447265625,
         "date": "2026-03-26"
       },
       {
@@ -6957,11 +6957,11 @@
         "date": "2026-03-30"
       },
       {
-        "close": 4269.78125,
+        "close": 4269.78076171875,
         "date": "2026-03-31"
       },
       {
-        "close": 4269.78125,
+        "close": 4269.78076171875,
         "date": "2026-04-01"
       },
       {
@@ -6969,15 +6969,15 @@
         "date": "2026-04-02"
       },
       {
-        "close": 4170.2734375,
+        "close": 4170.27294921875,
         "date": "2026-04-06"
       },
       {
-        "close": 4079.811767578125,
+        "close": 4079.81201171875,
         "date": "2026-04-07"
       },
       {
-        "close": 4224.55029296875,
+        "close": 4224.5498046875,
         "date": "2026-04-08"
       },
       {
@@ -6985,7 +6985,7 @@
         "date": "2026-04-09"
       },
       {
-        "close": 4224.55029296875,
+        "close": 4224.5498046875,
         "date": "2026-04-10"
       },
       {
@@ -7005,11 +7005,11 @@
         "date": "2026-04-16"
       },
       {
-        "close": 4179.31982421875,
+        "close": 4179.3193359375,
         "date": "2026-04-17"
       },
       {
-        "close": 4179.31982421875,
+        "close": 4179.3193359375,
         "date": "2026-04-20"
       },
       {
@@ -7017,7 +7017,7 @@
         "date": "2026-04-21"
       },
       {
-        "close": 4296.9189453125,
+        "close": 4296.91943359375,
         "date": "2026-04-22"
       },
       {
@@ -7025,19 +7025,19 @@
         "date": "2026-04-23"
       },
       {
-        "close": 4070.765380859375,
+        "close": 4070.765625,
         "date": "2026-04-24"
       },
       {
-        "close": 3980.30419921875,
+        "close": 3980.304443359375,
         "date": "2026-04-27"
       },
       {
-        "close": 4007.4423828125,
+        "close": 4007.442626953125,
         "date": "2026-04-28"
       },
       {
-        "close": 4007.4423828125,
+        "close": 4007.442626953125,
         "date": "2026-04-29"
       },
       {
@@ -7045,15 +7045,15 @@
         "date": "2026-04-30"
       },
       {
-        "close": 3998.396484375,
+        "close": 3998.396728515625,
         "date": "2026-05-04"
       },
       {
-        "close": 4061.719482421875,
+        "close": 4061.7197265625,
         "date": "2026-05-05"
       },
       {
-        "close": 4079.811767578125,
+        "close": 4079.81201171875,
         "date": "2026-05-06"
       },
       {
@@ -22133,7 +22133,7 @@
         "date": "2025-12-30"
       },
       {
-        "close": 2347.04296875,
+        "close": 2347.042724609375,
         "date": "2026-01-02"
       },
       {
@@ -22149,11 +22149,11 @@
         "date": "2026-01-07"
       },
       {
-        "close": 2347.04296875,
+        "close": 2347.042724609375,
         "date": "2026-01-08"
       },
       {
-        "close": 2347.04296875,
+        "close": 2347.042724609375,
         "date": "2026-01-09"
       },
       {
@@ -22169,7 +22169,7 @@
         "date": "2026-01-14"
       },
       {
-        "close": 2194.75390625,
+        "close": 2194.753662109375,
         "date": "2026-01-15"
       },
       {
@@ -22185,15 +22185,15 @@
         "date": "2026-01-21"
       },
       {
-        "close": 2042.46484375,
+        "close": 2042.4647216796875,
         "date": "2026-01-22"
       },
       {
-        "close": 2015.5902099609375,
+        "close": 2015.59033203125,
         "date": "2026-01-23"
       },
       {
-        "close": 1926.00830078125,
+        "close": 1926.0084228515625,
         "date": "2026-01-26"
       },
       {
@@ -22201,7 +22201,7 @@
         "date": "2026-01-27"
       },
       {
-        "close": 1773.7193603515625,
+        "close": 1773.719482421875,
         "date": "2026-01-28"
       },
       {
@@ -22225,7 +22225,7 @@
         "date": "2026-02-04"
       },
       {
-        "close": 1979.7574462890625,
+        "close": 1979.757568359375,
         "date": "2026-02-05"
       },
       {
@@ -22241,7 +22241,7 @@
         "date": "2026-02-10"
       },
       {
-        "close": 2024.5484619140625,
+        "close": 2024.54833984375,
         "date": "2026-02-11"
       },
       {
@@ -22253,7 +22253,7 @@
         "date": "2026-02-13"
       },
       {
-        "close": 2024.5484619140625,
+        "close": 2024.54833984375,
         "date": "2026-02-18"
       },
       {
@@ -22281,15 +22281,15 @@
         "date": "2026-02-26"
       },
       {
-        "close": 2132.04638671875,
+        "close": 2132.046630859375,
         "date": "2026-02-27"
       },
       {
-        "close": 2015.5902099609375,
+        "close": 2015.59033203125,
         "date": "2026-03-02"
       },
       {
-        "close": 1863.30126953125,
+        "close": 1863.3011474609375,
         "date": "2026-03-03"
       },
       {
@@ -22325,7 +22325,7 @@
         "date": "2026-03-13"
       },
       {
-        "close": 1661.7421875,
+        "close": 1661.7420654296875,
         "date": "2026-03-16"
       },
       {
@@ -22353,7 +22353,7 @@
         "date": "2026-03-31"
       },
       {
-        "close": 1711.01220703125,
+        "close": 1711.0120849609375,
         "date": "2026-04-01"
       },
       {
@@ -22373,7 +22373,7 @@
         "date": "2026-04-08"
       },
       {
-        "close": 1711.01220703125,
+        "close": 1711.0120849609375,
         "date": "2026-04-09"
       },
       {
@@ -22381,11 +22381,11 @@
         "date": "2026-04-10"
       },
       {
-        "close": 1711.01220703125,
+        "close": 1711.0120849609375,
         "date": "2026-04-13"
       },
       {
-        "close": 1711.01220703125,
+        "close": 1711.0120849609375,
         "date": "2026-04-14"
       },
       {
@@ -22397,7 +22397,7 @@
         "date": "2026-04-16"
       },
       {
-        "close": 1670.7003173828125,
+        "close": 1670.700439453125,
         "date": "2026-04-17"
       },
       {
@@ -22417,7 +22417,7 @@
         "date": "2026-04-23"
       },
       {
-        "close": 1410.9130859375,
+        "close": 1410.9132080078125,
         "date": "2026-04-24"
       },
       {
@@ -22429,7 +22429,7 @@
         "date": "2026-04-28"
       },
       {
-        "close": 1410.9130859375,
+        "close": 1410.9132080078125,
         "date": "2026-04-29"
       },
       {
@@ -22469,7 +22469,7 @@
         "date": "2026-05-13"
       },
       {
-        "close": 1585.59765625,
+        "close": 1585.5975341796875,
         "date": "2026-05-18"
       },
       {
@@ -22477,7 +22477,7 @@
         "date": "2026-05-19"
       },
       {
-        "close": 1607.9931640625,
+        "close": 1607.9930419921875,
         "date": "2026-05-20"
       },
       {
@@ -22489,7 +22489,7 @@
         "date": "2026-05-22"
       },
       {
-        "close": 1585.59765625,
+        "close": 1585.5975341796875,
         "date": "2026-05-25"
       },
       {
@@ -22497,7 +22497,7 @@
         "date": "2026-05-26"
       },
       {
-        "close": 1531.8486328125,
+        "close": 1531.8485107421875,
         "date": "2026-05-29"
       },
       {
@@ -22505,7 +22505,7 @@
         "date": "2026-06-02"
       },
       {
-        "close": 1433.3087158203125,
+        "close": 1433.30859375,
         "date": "2026-06-03"
       },
       {
@@ -22517,7 +22517,7 @@
         "date": "2026-06-05"
       },
       {
-        "close": 1410.9130859375,
+        "close": 1410.9132080078125,
         "date": "2026-06-08"
       },
       {
@@ -22525,7 +22525,7 @@
         "date": "2026-06-09"
       },
       {
-        "close": 1433.3087158203125,
+        "close": 1433.30859375,
         "date": "2026-06-10"
       },
       {
@@ -25017,8 +25017,35 @@
     ]
   },
   "quotes": {
+    "AADI.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.19139999,
+      "name": "Adaro Andalan Indonesia Tbk.",
+      "price": 8600.0,
+      "symbol": "AADI.JK"
+    },
+    "ACES.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0851,
+      "name": "Aspirasi Hidup Indonesia Tbk.",
+      "price": 376.0,
+      "symbol": "ACES.JK"
+    },
+    "ADMR.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.053000003,
+      "name": "Alamtri Minerals Indonesia Tbk.",
+      "price": 955.0,
+      "symbol": "ADMR.JK"
+    },
     "ADRO.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.1512,
@@ -25026,8 +25053,17 @@
       "price": 2260.0,
       "symbol": "ADRO.JK"
     },
+    "AKRA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0794,
+      "name": "AKR Corporindo Tbk",
+      "price": 1260.0,
+      "symbol": "AKRA.JK"
+    },
     "AMMN.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.0,
@@ -25035,8 +25071,17 @@
       "price": 3190.0,
       "symbol": "AMMN.JK"
     },
+    "AMRT.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0531,
+      "name": "Sumber Alfaria Trijaya Tbk",
+      "price": 1055.0,
+      "symbol": "AMRT.JK"
+    },
     "ANTM.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.084,
@@ -25044,8 +25089,26 @@
       "price": 2500.0,
       "symbol": "ANTM.JK"
     },
+    "ARCI.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0379,
+      "name": "Archi Indonesia Tbk.",
+      "price": 705.0,
+      "symbol": "ARCI.JK"
+    },
+    "ARTO.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Bank Jago Tbk.",
+      "price": 492.0,
+      "symbol": "ARTO.JK"
+    },
     "ASII.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.0706,
@@ -25054,7 +25117,7 @@
       "symbol": "ASII.JK"
     },
     "BBCA.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.059699997,
@@ -25063,7 +25126,7 @@
       "symbol": "BBCA.JK"
     },
     "BBNI.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.105900005,
@@ -25072,7 +25135,7 @@
       "symbol": "BBNI.JK"
     },
     "BBRI.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.11310001,
@@ -25080,8 +25143,53 @@
       "price": 3060.0,
       "symbol": "BBRI.JK"
     },
+    "BBTN.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Bank Tabungan Negara (Persero) ",
+      "price": 900.0,
+      "symbol": "BBTN.JK"
+    },
+    "BBYB.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Bank Neo Commerce Tbk.",
+      "price": 142.0,
+      "symbol": "BBYB.JK"
+    },
+    "BFIN.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.097200006,
+      "name": "BFI Finance  Indonesia Tbk",
+      "price": 720.0,
+      "symbol": "BFIN.JK"
+    },
+    "BIPI.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Astrindo Nusantara Infrastruktu",
+      "price": 75.0,
+      "symbol": "BIPI.JK"
+    },
+    "BKSL.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Sentul City Tbk.",
+      "price": 31.0,
+      "symbol": "BKSL.JK"
+    },
     "BMRI.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.1344,
@@ -25089,8 +25197,26 @@
       "price": 4040.0,
       "symbol": "BMRI.JK"
     },
+    "BNBR.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Bakrie & Brothers Tbk",
+      "price": 36.0,
+      "symbol": "BNBR.JK"
+    },
+    "BREN.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0014,
+      "name": "Barito Renewables Energy Tbk.",
+      "price": 2960.0,
+      "symbol": "BREN.JK"
+    },
     "BRIS.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.0311,
@@ -25098,8 +25224,107 @@
       "price": 1055.0,
       "symbol": "BRIS.JK"
     },
+    "BRMS.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Bumi Resources Minerals Tbk.",
+      "price": 214.0,
+      "symbol": "BRMS.JK"
+    },
+    "BRPT.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0025,
+      "name": "Barito Pacific Tbk.",
+      "price": 655.0,
+      "symbol": "BRPT.JK"
+    },
+    "BSDE.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Bumi Serpong Damai Tbk",
+      "price": 374.0,
+      "symbol": "BSDE.JK"
+    },
+    "BTPS.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0422,
+      "name": "Bank BTPN Syariah Tbk.",
+      "price": 1095.0,
+      "symbol": "BTPS.JK"
+    },
+    "BUKA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Bukalapak.com Tbk.",
+      "price": 88.0,
+      "symbol": "BUKA.JK"
+    },
+    "BULL.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Buana Lintas Lautan Tbk.",
+      "price": 204.0,
+      "symbol": "BULL.JK"
+    },
+    "BUMI.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Bumi Resources Tbk",
+      "price": 120.0,
+      "symbol": "BUMI.JK"
+    },
+    "BUVA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Bukit Uluwatu Villa Tbk.",
+      "price": 298.0,
+      "symbol": "BUVA.JK"
+    },
+    "CBDK.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0021,
+      "name": "Bangun Kosambi Sukses Tbk.",
+      "price": 2410.0,
+      "symbol": "CBDK.JK"
+    },
+    "CMRY.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0473,
+      "name": "Cisarua Mountain Dairy Tbk.",
+      "price": 4230.0,
+      "symbol": "CMRY.JK"
+    },
+    "COIN.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Indokripto Koin Semesta Tbk.",
+      "price": 260.0,
+      "symbol": "COIN.JK"
+    },
     "CPIN.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.0845,
@@ -25107,8 +25332,134 @@
       "price": 2130.0,
       "symbol": "CPIN.JK"
     },
+    "CTRA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.08140001,
+      "name": "Ciputra Development Tbk",
+      "price": 442.0,
+      "symbol": "CTRA.JK"
+    },
+    "CUAN.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Petrindo Jaya Kreasi Tbk.",
+      "price": 334.0,
+      "symbol": "CUAN.JK"
+    },
+    "DEWA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0069999998,
+      "name": "Darma Henwa Tbk",
+      "price": 214.0,
+      "symbol": "DEWA.JK"
+    },
+    "DSNG.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.039,
+      "name": "Dharma Satya Nusantara Tbk.",
+      "price": 1205.0,
+      "symbol": "DSNG.JK"
+    },
+    "DSSA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Dian Swastatika Sentosa Tbk",
+      "price": 484.0,
+      "symbol": "DSSA.JK"
+    },
+    "ELSA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0757,
+      "name": "Elnusa Tbk",
+      "price": 585.0,
+      "symbol": "ELSA.JK"
+    },
+    "EMAS.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Merdeka Gold Resources Tbk.",
+      "price": 4270.0,
+      "symbol": "EMAS.JK"
+    },
+    "EMTK.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.043899998,
+      "name": "Elang Mahkota Teknologi Tbk",
+      "price": 228.0,
+      "symbol": "EMTK.JK"
+    },
+    "ENRG.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Energi Mega Persada Tbk",
+      "price": 595.0,
+      "symbol": "ENRG.JK"
+    },
+    "ERAA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.052699998,
+      "name": "Erajaya Swasembada Tbk.",
+      "price": 474.0,
+      "symbol": "ERAA.JK"
+    },
+    "ESSA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.1121,
+      "name": "ESSA Industries Indonesia Tbk.",
+      "price": 464.0,
+      "symbol": "ESSA.JK"
+    },
+    "EXCL.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "XLSMART Telecom Sejahtera Tbk.",
+      "price": 1885.0,
+      "symbol": "EXCL.JK"
+    },
+    "FILM.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "MD Entertainment Tbk.",
+      "price": 284.0,
+      "symbol": "FILM.JK"
+    },
+    "GGRM.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0473,
+      "name": "Gudang Garam Tbk",
+      "price": 16900.0,
+      "symbol": "GGRM.JK"
+    },
     "GOTO.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.0,
@@ -25116,8 +25467,44 @@
       "price": 25.0,
       "symbol": "GOTO.JK"
     },
+    "HEAL.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0296,
+      "name": "Medikaloka Hermina Tbk.",
+      "price": 456.0,
+      "symbol": "HEAL.JK"
+    },
+    "HMSP.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.082200006,
+      "name": "H.M. Sampoerna Tbk.",
+      "price": 685.0,
+      "symbol": "HMSP.JK"
+    },
+    "HRTA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0307,
+      "name": "Hartadinata Abadi Tbk.",
+      "price": 1305.0,
+      "symbol": "HRTA.JK"
+    },
+    "HRUM.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Harum Energy Tbk.",
+      "price": 565.0,
+      "symbol": "HRUM.JK"
+    },
     "ICBP.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.038,
@@ -25125,8 +25512,26 @@
       "price": 6975.0,
       "symbol": "ICBP.JK"
     },
+    "IMPC.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0068,
+      "name": "Impack Pratama Industri Tbk.",
+      "price": 735.0,
+      "symbol": "IMPC.JK"
+    },
+    "INCO.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.022,
+      "name": "Vale Indonesia Tbk.",
+      "price": 3540.0,
+      "symbol": "INCO.JK"
+    },
     "INDF.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.0399,
@@ -25134,8 +25539,26 @@
       "price": 7275.0,
       "symbol": "INDF.JK"
     },
+    "INDY.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0081,
+      "name": "Indika Energy Tbk",
+      "price": 1260.0,
+      "symbol": "INDY.JK"
+    },
+    "INET.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.00029999999,
+      "name": "Sinergi Inti Andalan Prima Tbk.",
+      "price": 128.0,
+      "symbol": "INET.JK"
+    },
     "INKP.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.013200001,
@@ -25143,8 +25566,62 @@
       "price": 5700.0,
       "symbol": "INKP.JK"
     },
+    "INTP.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.079,
+      "name": "Indocement Tunggal Prakarsa Tbk",
+      "price": 5925.0,
+      "symbol": "INTP.JK"
+    },
+    "ISAT.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0799,
+      "name": "Indosat Tbk",
+      "price": 1390.0,
+      "symbol": "ISAT.JK"
+    },
+    "ITMG.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0402,
+      "name": "Indo Tambangraya Megah Tbk",
+      "price": 24675.0,
+      "symbol": "ITMG.JK"
+    },
+    "JPFA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.1855,
+      "name": "Japfa Comfeed Indonesia Tbk.",
+      "price": 1240.0,
+      "symbol": "JPFA.JK"
+    },
+    "JSMR.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0548,
+      "name": "Jasa Marga (Persero) Tbk",
+      "price": 2850.0,
+      "symbol": "JSMR.JK"
+    },
+    "KIJA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0198,
+      "name": "Kawasan Industri Jababeka Tbk",
+      "price": 103.0,
+      "symbol": "KIJA.JK"
+    },
     "KLBF.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.025799999,
@@ -25152,8 +25629,53 @@
       "price": 775.0,
       "symbol": "KLBF.JK"
     },
+    "KPIG.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "MNC Tourism Indonesia Tbk.",
+      "price": 28.0,
+      "symbol": "KPIG.JK"
+    },
+    "LSIP.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.058000002,
+      "name": "PP London Sumatra Indonesia Tbk",
+      "price": 1430.0,
+      "symbol": "LSIP.JK"
+    },
+    "MAPA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0070999996,
+      "name": "Map Aktif Adiperkasa Tbk.",
+      "price": 560.0,
+      "symbol": "MAPA.JK"
+    },
+    "MAPI.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0111,
+      "name": "Mitra Adiperkasa Tbk",
+      "price": 905.0,
+      "symbol": "MAPI.JK"
+    },
+    "MBMA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Merdeka Battery Materials Tbk.",
+      "price": 348.0,
+      "symbol": "MBMA.JK"
+    },
     "MDKA.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.0074,
@@ -25162,7 +25684,7 @@
       "symbol": "MDKA.JK"
     },
     "MEDC.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.0592,
@@ -25170,8 +25692,62 @@
       "price": 1090.0,
       "symbol": "MEDC.JK"
     },
+    "MIKA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0295,
+      "name": "Mitra Keluarga Karyasehat Tbk.",
+      "price": 1460.0,
+      "symbol": "MIKA.JK"
+    },
+    "MINA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Sanurhasta Mitra Tbk.",
+      "price": 146.0,
+      "symbol": "MINA.JK"
+    },
+    "MTEL.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.11350001,
+      "name": "Dayamitra Telekomunikasi Tbk.",
+      "price": 226.0,
+      "symbol": "MTEL.JK"
+    },
+    "MYOR.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.04,
+      "name": "Mayora Indah Tbk",
+      "price": 1500.0,
+      "symbol": "MYOR.JK"
+    },
+    "NCKL.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.1161,
+      "name": "Trimegah Bangun Persada Tbk.",
+      "price": 620.0,
+      "symbol": "NCKL.JK"
+    },
+    "PANI.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.002,
+      "name": "Pantai Indah Kapuk Dua Tbk.",
+      "price": 2490.0,
+      "symbol": "PANI.JK"
+    },
     "PGAS.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.08,
@@ -25179,8 +25755,35 @@
       "price": 1570.0,
       "symbol": "PGAS.JK"
     },
+    "PGEO.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0626,
+      "name": "Pertamina Geothermal Energy Tbk",
+      "price": 790.0,
+      "symbol": "PGEO.JK"
+    },
+    "PNLF.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Panin Financial Tbk",
+      "price": 154.0,
+      "symbol": "PNLF.JK"
+    },
+    "PSAB.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.088199995,
+      "name": "J Resources Asia Pasifik Tbk.",
+      "price": 340.0,
+      "symbol": "PSAB.JK"
+    },
     "PTBA.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.041199997,
@@ -25188,8 +25791,80 @@
       "price": 2780.0,
       "symbol": "PTBA.JK"
     },
+    "PTRO.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Petrosea Tbk",
+      "price": 2600.0,
+      "symbol": "PTRO.JK"
+    },
+    "PWON.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.041100003,
+      "name": "Pakuwon Jati Tbk.",
+      "price": 316.0,
+      "symbol": "PWON.JK"
+    },
+    "RAJA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0187,
+      "name": "Rukun Raharja Tbk",
+      "price": 428.0,
+      "symbol": "RAJA.JK"
+    },
+    "RATU.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0116,
+      "name": "Raharja Energi Cepu Tbk.",
+      "price": 3880.0,
+      "symbol": "RATU.JK"
+    },
+    "RMKE.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0196,
+      "name": "RMK Energy Tbk.",
+      "price": 306.0,
+      "symbol": "RMKE.JK"
+    },
+    "SCMA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.15810001,
+      "name": "Surya Citra Media Tbk",
+      "price": 129.0,
+      "symbol": "SCMA.JK"
+    },
+    "SGER.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Sumber Global Energy Tbk.",
+      "price": 600.0,
+      "symbol": "SGER.JK"
+    },
+    "SIDO.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0559,
+      "name": "Industri Jamu dan Farmasi Sido ",
+      "price": 358.0,
+      "symbol": "SIDO.JK"
+    },
     "SMGR.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.021,
@@ -25197,8 +25872,62 @@
       "price": 1350.0,
       "symbol": "SMGR.JK"
     },
+    "SMIL.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "Sarana Mitra Luas Tbk.",
+      "price": 220.0,
+      "symbol": "SMIL.JK"
+    },
+    "SMRA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0198,
+      "name": "Summarecon Agung Tbk",
+      "price": 252.0,
+      "symbol": "SMRA.JK"
+    },
+    "SSIA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0045,
+      "name": "Surya Semesta Internusa Tbk",
+      "price": 1115.0,
+      "symbol": "SSIA.JK"
+    },
+    "TAPG.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.1224,
+      "name": "Triputra Agro Persada Tbk.",
+      "price": 1805.0,
+      "symbol": "TAPG.JK"
+    },
+    "TCPI.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0050999997,
+      "name": "Transcoal Pacific Tbk.",
+      "price": 1280.0,
+      "symbol": "TCPI.JK"
+    },
+    "TINS.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0322,
+      "name": "TIMAH (Persero) Tbk.",
+      "price": 2740.0,
+      "symbol": "TINS.JK"
+    },
     "TLKM.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.1028,
@@ -25206,8 +25935,17 @@
       "price": 2170.0,
       "symbol": "TLKM.JK"
     },
+    "TOBA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0546,
+      "name": "TBS Energi Utama Tbk.",
+      "price": 340.0,
+      "symbol": "TOBA.JK"
+    },
     "TOWR.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.0385,
@@ -25215,8 +25953,17 @@
       "price": 358.0,
       "symbol": "TOWR.JK"
     },
+    "TPIA.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0045,
+      "name": "Chandra Asri Pacific Tbk.",
+      "price": 1355.0,
+      "symbol": "TPIA.JK"
+    },
     "UNTR.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.036199998,
@@ -25225,13 +25972,31 @@
       "symbol": "UNTR.JK"
     },
     "UNVR.JK": {
-      "as_of": "2026-12-31",
+      "as_of": "2026-12-30",
       "currency": "IDR",
       "delayed": false,
       "dividend_yield": 0.0851,
       "name": "Unilever Indonesia Tbk",
       "price": 1410.0,
       "symbol": "UNVR.JK"
+    },
+    "WIFI.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0029,
+      "name": "Solusi Sinergi Digital Tbk.",
+      "price": 690.0,
+      "symbol": "WIFI.JK"
+    },
+    "WIRG.JK": {
+      "as_of": "2026-12-30",
+      "currency": "IDR",
+      "delayed": false,
+      "dividend_yield": 0.0,
+      "name": "WIR ASIA Tbk.",
+      "price": 29.0,
+      "symbol": "WIRG.JK"
     }
   },
   "version": 1

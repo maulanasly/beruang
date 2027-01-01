@@ -1,5 +1,5 @@
-//! Daily snapshot producer: fetches the Kompas100 starter universe +
-//! benchmark indexes from Yahoo and writes `static/data/snapshot.json`.
+//! Daily snapshot producer: fetches the Kompas100 starter universe (with 1y
+//! histories), benchmark indexes and the last price of more stocks from Yahoo and writes `static/data/snapshot.json`.
 //!
 //! Usage: `cargo run --bin snapshot [--out <path>]`
 //! (`make snapshot`). Designed for a daily CI cron on rotating runner IPs.
@@ -13,8 +13,8 @@ use std::path::PathBuf;
 
 use beruang_gateway::market::{
     index_history, latest_quote, price_history, quote_cache, IndexHistoryResponse,
-    PriceHistoryResponse, StockQuoteResponse, YahooClient, INDEX_OPTIONS, KOMPAS100_STARTER,
-    SNAPSHOT_VERSION,
+    PriceHistoryResponse, QuoteCache, SnapshotFile, StockQuoteResponse, YahooClient, INDEX_OPTIONS,
+    KOMPAS100_STARTER, SAVED_EXTRA, SNAPSHOT_VERSION,
 };
 use chrono::NaiveDate;
 
@@ -37,33 +37,48 @@ async fn main() {
     }
 }
 
+/// Latest quotes, throttled inside YahooClient (2 permits). When only the
+/// name/yield request failed, those two come from the previous file.
+async fn fetch_quotes(
+    client: &YahooClient,
+    cache: &QuoteCache,
+    symbols: impl IntoIterator<Item = &'static str>,
+) -> HashMap<String, StockQuoteResponse> {
+    let mut set = tokio::task::JoinSet::new();
+    for symbol in symbols {
+        let (client, cache) = (client.clone(), cache.clone());
+        set.spawn(async move { latest_quote(&client, &cache, symbol).await.ok() });
+    }
+    let mut quotes = HashMap::new();
+    while let Some(item) = set.join_next().await {
+        let Ok(Some(mut quote)) = item else { continue };
+        if quote.name == quote.symbol {
+            if let Some(old) = SnapshotFile::embedded().and_then(|f| f.quote(&quote.symbol)) {
+                quote.name = old.name.clone();
+                quote.dividend_yield = old.dividend_yield;
+            }
+        }
+        quotes.insert(quote.symbol.clone(), quote);
+    }
+    quotes
+}
+
 async fn run(out: &PathBuf) -> Result<(), String> {
     let client = YahooClient::new().map_err(|e| e.to_string())?;
     let quotes_cache = quote_cache();
 
-    // Quotes: concurrent, throttled inside YahooClient (2 permits).
-    let mut set = tokio::task::JoinSet::new();
-    for (symbol, _name) in KOMPAS100_STARTER {
-        let client = client.clone();
-        let cache = quotes_cache.clone();
-        let symbol = symbol.to_string();
-        set.spawn(async move {
-            latest_quote(&client, &cache, &symbol)
-                .await
-                .ok()
-                .map(|q: StockQuoteResponse| (symbol, q))
-        });
-    }
-    let mut quotes: HashMap<String, StockQuoteResponse> = HashMap::new();
-    while let Some(item) = set.join_next().await {
-        if let Ok(Some((symbol, quote))) = item {
-            quotes.insert(symbol, quote);
-        }
-    }
-    if quotes.len() < MIN_QUOTES {
+    let mut quotes = fetch_quotes(
+        &client,
+        &quotes_cache,
+        KOMPAS100_STARTER.iter().map(|(symbol, _)| *symbol),
+    )
+    .await;
+    // Rows carried over from the previous file are not today's success.
+    let fresh = quotes.values().filter(|q| !q.delayed).count();
+    if fresh < MIN_QUOTES {
         return Err(format!(
             "only {}/{} quotes succeeded — keeping previous snapshot",
-            quotes.len(),
+            fresh,
             KOMPAS100_STARTER.len()
         ));
     }
@@ -96,6 +111,11 @@ async fn run(out: &PathBuf) -> Result<(), String> {
         }
     }
 
+    // Last on purpose: if Yahoo cuts this short, everything above is already
+    // in, and the missing rows keep their previous price and date.
+    quotes.extend(fetch_quotes(&client, &quotes_cache, SAVED_EXTRA).await);
+    let fresh = quotes.values().filter(|q| !q.delayed).count();
+
     let as_of: NaiveDate = chrono::Local::now().date_naive();
     let file = serde_json::json!({
         "version": SNAPSHOT_VERSION,
@@ -113,7 +133,7 @@ async fn run(out: &PathBuf) -> Result<(), String> {
     )
     .map_err(|e| e.to_string())?;
     println!(
-        "snapshot: {} quotes, {} histories, {} indexes -> {}",
+        "snapshot: {} quotes ({fresh} fresh), {} histories, {} indexes -> {}",
         quotes.len(),
         histories.len(),
         indexes.len(),

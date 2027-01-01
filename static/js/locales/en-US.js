@@ -169,6 +169,7 @@ export default {
     searchPlaceholder: 'Type to search any IDX stock code…',
     searching: 'Searching…',
     noMatches: 'No matching stock codes. Try another code or the company name.',
+    searchDown: 'Stock search is unavailable right now. You can still type the stock code yourself.',
     row: 'Row',
     updatedRow: 'The value for {symbol} as of {date} is in row {row}.',
     helperNote:

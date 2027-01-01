@@ -43,6 +43,7 @@ export function Stocks({ settings }) {
     const [suggestions, setSuggestions] = useState([]);
     const [showSugg, setShowSugg] = useState(false);
     const [searching, setSearching] = useState(false);
+    const [searchFailed, setSearchFailed] = useState(false);
     const [searched, setSearched] = useState(''); // query the current list answers
     const [activeSugg, setActiveSugg] = useState(-1);
     // Progressive disclosure: market tools stay open until the first
@@ -85,8 +86,8 @@ export function Stocks({ settings }) {
         searchTimer = setTimeout(async () => {
             try {
                 const r = await searchIdx(value);
-                setSuggestions(r.items || []);
-            } catch { setSuggestions([]); }
+                setSuggestions(r.items || []); setSearchFailed(false);
+            } catch { setSuggestions([]); setSearchFailed(true); }
             finally { setSearching(false); setSearched(value); }
         }, 300);
     }
@@ -321,7 +322,7 @@ export function Stocks({ settings }) {
                         </li>`)}
                     </ul>
                     <p class="muted" role="status" style="font-size:var(--fs-sm); margin:2px 0 0">${searching ? t(locale, 'market.searching')
-                        : showSugg && searched && searched === quoteSym && !suggestions.length ? t(locale, 'market.noMatches') : ''}</p>
+                        : showSugg && searched && searched === quoteSym && !suggestions.length ? t(locale, searchFailed ? 'market.searchDown' : 'market.noMatches') : ''}</p>
                 </div>
             </div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px">
