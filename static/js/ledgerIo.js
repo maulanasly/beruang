@@ -33,21 +33,33 @@ export function columnsFor(asset) { return ASSET_COLUMNS[asset] || []; }
 
 function escapeCsvValue(value) {
     const text = String(value ?? '');
-    if (/[",\r\n]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
+    if (/[",;\r\n]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
     return text;
 }
 
-export function exportLedgerCsv(asset, entries) {
+/**
+ * CSV text from rows of cells, header first. `excelId` writes what Excel with
+ * Indonesian regional settings expects: semicolons, decimal commas in the
+ * columns `isNumber` picks, and a byte-order mark so it reads UTF-8.
+ */
+export function toCsv(rows, isNumber, excelId = false) {
+    if (!excelId) return rows.map(r => r.map(escapeCsvValue).join(',')).join('\n');
+    // A decimal comma is not the separator here, so numbers need no quotes.
+    return '\uFEFF' + rows.map((r, line) => r.map((v, col) => line > 0 && isNumber(col)
+        ? String(v ?? '').replace('.', ',') : escapeCsvValue(v)).join(';')).join('\r\n');
+}
+
+export function exportLedgerCsv(asset, entries, excelId = false) {
     const columns = columnsFor(asset);
-    const rows = (entries || []).map(e => columns.map(c => escapeCsvValue(e[c])).join(','));
-    return [columns.join(','), ...rows].join('\n');
+    const rows = (entries || []).map(e => columns.map(c => e[c]));
+    return toCsv([columns, ...rows], col => NUMERIC_FIELDS.has(columns[col]), excelId);
 }
 
 export function exportLedgerJson(asset, entries) {
     return JSON.stringify({ asset, version: 1, exportedAt: new Date().toISOString(), entries: entries || [] }, null, 2);
 }
 
-export function exportLedgerCsvTemplate(asset) {
+export function exportLedgerCsvTemplate(asset, excelId = false) {
     const columns = columnsFor(asset);
     const sample = columns.map(c => {
         if (c === 'date') return '2026-07-31';
@@ -61,9 +73,9 @@ export function exportLedgerCsvTemplate(asset) {
         if (c === 'interest_rate') return '4';
         if (c === 'rollover') return '0';
         return '1000000';
-    }).join(',');
-    const header = columns.map(c => (c === 'symbol' ? 'stock code' : c)).join(',');
-    return `${header}\n${sample}\n`;
+    });
+    const header = columns.map(c => (c === 'symbol' ? 'stock code' : c));
+    return `${toCsv([header, sample], () => false, excelId)}\n`;
 }
 
 function isValidDate(v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v); }

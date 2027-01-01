@@ -30,11 +30,14 @@ export function LedgerIo({ asset, entries, onImport, locale }) {
     function doExportCsv() {
         download(`${asset}-ledger.csv`, exportLedgerCsv(asset, entries), 'text/csv');
     }
+    function doExportExcelId() {
+        download(`${asset}-ledger-excel.csv`, exportLedgerCsv(asset, entries, true), 'text/csv;charset=utf-8');
+    }
     function doExportJson() {
         download(`${asset}-ledger.json`, exportLedgerJson(asset, entries), 'application/json');
     }
     function doTemplate() {
-        download(`${asset}-template.csv`, exportLedgerCsvTemplate(asset), 'text/csv');
+        download(`${asset}-template.csv`, exportLedgerCsvTemplate(asset, locale === 'id-ID'), 'text/csv;charset=utf-8');
     }
     function onFile(e) {
         const file = e.target.files?.[0];
@@ -86,6 +89,7 @@ export function LedgerIo({ asset, entries, onImport, locale }) {
         <div class="io-actions" style="flex-wrap:wrap">
             <button class="btn-ghost btn-sm" onClick=${doTemplate}>${t(locale, 'io.template')}</button>
             <button class="btn-ghost btn-sm" onClick=${doExportCsv}>${t(locale, 'io.exportCsv')}</button>
+            <button class="btn-ghost btn-sm" onClick=${doExportExcelId}>${t(locale, 'io.exportExcelId')}</button>
             <button class="btn-ghost btn-sm" onClick=${doExportJson}>${t(locale, 'io.exportJson')}</button>
         </div>
         <textarea class="io-textarea" value=${text} onInput=${e => { setText(e.target.value); setFileMeta(''); setPreview(null); }}

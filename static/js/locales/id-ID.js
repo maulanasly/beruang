@@ -333,6 +333,7 @@ export default {
     importTitle: 'Cadangan & Pulihkan Catatan',
     template: 'Unduh Templat',
     exportCsv: 'Ekspor CSV',
+    exportExcelId: 'Ekspor Excel (Indonesia)',
     exportJson: 'Ekspor JSON',
     pasteCsv: 'Tempel CSV atau JSON di sini, atau pilih file di atas',
     confirmImport: 'Konfirmasi Impor',

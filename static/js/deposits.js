@@ -75,8 +75,8 @@ export function estimateTimeline(entries) {
 }
 
 /** One row per month for spreadsheets. */
-export function monthsToCsv(months) {
+export function monthRows(months) {
     const num = (v) => Number(v).toFixed(2);
     return [['month', 'gross_interest', 'net_interest', 'cumulative_net'],
-        ...months.map(m => [m.month, num(m.gross), num(m.net), num(m.cumulative_net)])].map(r => r.join(',')).join('\n');
+        ...months.map(m => [m.month, num(m.gross), num(m.net), num(m.cumulative_net)])];
 }
