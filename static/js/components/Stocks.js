@@ -1,7 +1,7 @@
-import { html, useState, useEffect } from '../vendor/preact-htm-signals.js';
+import { html, useState, useEffect, useRef } from '../vendor/preact-htm-signals.js';
 import { loadLedgers, saveLedgers, saveEntries, SAMPLE_STOCKS } from '../store.js';
 import { calculateReturns, fetchQuote, searchIdx } from '../api.js';
-import { formatCurrency, formatPercent, displaySymbol, errorMessage, todayIso } from '../utils.js';
+import { formatCurrency, formatPercent, displaySymbol, errorMessage, todayIso, formatDate } from '../utils.js';
 import { HoldingsResults } from './HoldingsResults.js';
 import { DividendFocus } from './DividendFocus.js';
 import { PriceHistory } from './PriceHistory.js';
@@ -23,6 +23,11 @@ let searchTimer = null;
 
 export function Stocks({ settings }) {
     const locale = settings.locale;
+    // "BBRI" means the IDX listing when that is the chosen market.
+    const quoteCode = (sym) => {
+        const code = sym.trim().toUpperCase();
+        return settings.market === 'IDX' && !/[.^]/.test(code) ? `${code}.JK` : code;
+    };
     const show = (sym) => displaySymbol(sym, settings.market);
     const [entries, setEntries] = useState(()=> loadLedgers().stocks);
     const [result, setResult] = useState(()=> loadLedgers().results.stocks);
@@ -48,6 +53,16 @@ export function Stocks({ settings }) {
     const sv = useSharedView();
     const undo = useUndo();
 
+    // Price requests finish later: they must see the rows as they are then.
+    const latest = useRef(entries);
+    latest.current = entries;
+    const mounted = useRef(true);
+    function update(next) {
+        latest.current = next;
+        setEntries(next);
+        persist(next);
+    }
+
     // Shared view never writes the visitor's own ledger.
     function persist(next) {
         if (!sv.isActive()) saveEntries('stocks', next);
@@ -57,7 +72,7 @@ export function Stocks({ settings }) {
         const l=loadLedgers(); setEntries(l.stocks); setResult(l.results.stocks);
         const shared = readSharedState();
         if (shared) { sv.enter(); onCalc(upgradeStocks(shared.entries)); }
-        return () => clearTimeout(searchTimer);
+        return () => { mounted.current = false; clearTimeout(searchTimer); };
     }, []);
 
     function onSymbolInput(value) {
@@ -108,42 +123,46 @@ export function Stocks({ settings }) {
         if (!quoteSym.trim()) { setQuoteStatus(t(locale, 'market.chooseStockCode')); return; }
         setQuoteLoading(true); setQuoteStatus('');
         try {
-            const q = await fetchQuote(quoteSym.trim());
+            const q = await fetchQuote(quoteCode(quoteSym));
             setLastQuote(q);
         } catch (e) { setQuoteStatus(errorMessage(e, locale)); setQuoteIsError(true); }
         finally { setQuoteLoading(false); }
     }
 
-    // Today's price belongs in a row dated today: written into an older row it
-    // would claim the gain came sooner. Value = price × shares, so without a
-    // share count only the yield is filled in.
+    // A price belongs in a row dated the day it was traded: written into an
+    // older row it would claim the gain came sooner. Value = price × shares,
+    // so without a share count only the yield is filled in.
     function withQuote(rows, q) {
-        const today = todayIso();
+        const date = q.as_of || todayIso();
         const pct = q.dividend_yield != null ? (q.dividend_yield * 100).toFixed(2) : null;
         const i = latestRowOf(rows, q.symbol);
-        const fresh = { symbol: q.symbol, date: today, installment_amount: 0, withdrawal: 0, dividends: 0, dividend_yield: pct };
-        if (i < 0) return { rows: [...rows, { ...fresh, current_value: '' }], row: rows.length + 1, valued: false };
+        const fresh = { symbol: q.symbol, date, installment_amount: 0, withdrawal: 0, dividends: 0, dividend_yield: pct };
+        if (i < 0) return { rows: [...rows, { ...fresh, current_value: '' }], row: rows.length + 1, status: 'needShares' };
         const old = rows[i];
         const shares = Number(old.shares);
         const dividend_yield = pct ?? old.dividend_yield;
-        if (!(shares > 0)) return { rows: rows.map((e, k) => k === i ? { ...e, dividend_yield } : e), row: i + 1, valued: false };
+        const edit = (change) => rows.map((e, k) => k === i ? { ...e, dividend_yield, ...change } : e);
+        if (!(shares > 0)) return { rows: edit({}), row: i + 1, status: 'needShares' };
         const current_value = String(Math.round(q.price * shares));
-        if (String(old.date) < today) {
-            return { rows: [...rows, { ...fresh, symbol: old.symbol, dividend_yield, shares: old.shares, current_value }], row: rows.length + 1, valued: true };
+        if (String(old.date) < date) {
+            return { rows: [...rows, { ...fresh, symbol: old.symbol, dividend_yield, shares: old.shares, current_value }], row: rows.length + 1, status: 'updatedRow' };
         }
-        return { rows: rows.map((e, k) => k === i ? { ...e, dividend_yield, current_value } : e), row: i + 1, valued: true };
+        // A value recorded after this price was traded is the better one.
+        const filled = String(old.current_value ?? '').trim() !== '';
+        if (String(old.date) > date && filled) return { rows: edit({}), row: i + 1, status: 'newerRow' };
+        return { rows: edit({ current_value }), row: i + 1, status: 'updatedRow' };
     }
 
     async function applyLatest() {
         if (!quoteSym.trim()) { setQuoteStatus(t(locale, 'market.chooseStockCode')); return; }
         setQuoteLoading(true); setQuoteStatus('');
         try {
-            const q = await fetchQuote(quoteSym.trim());
+            const q = await fetchQuote(quoteCode(quoteSym));
             setLastQuote(q);
-            const r = withQuote(entries, q);
-            setEntries(r.rows);
-            persist(r.rows);
-            setQuoteStatus(t(locale, r.valued ? 'market.updatedRow' : 'market.needShares', { row: r.row, symbol: show(q.symbol) }));
+            if (!mounted.current) return;
+            const r = withQuote(latest.current, q);
+            update(r.rows);
+            setQuoteStatus(t(locale, `market.${r.status}`, { row: r.row, symbol: show(q.symbol), date: formatDate(q.as_of, locale) }));
         } catch (e) { setQuoteStatus(errorMessage(e, locale)); setQuoteIsError(true); }
         finally { setQuoteLoading(false); }
     }
@@ -247,19 +266,27 @@ export function Stocks({ settings }) {
         const symbols = [...new Map(entries.filter(e => holdingKey(e.symbol)).map(e => [holdingKey(e.symbol), e.symbol])).values()];
         if(!symbols.length){ setSyncMsg(t(locale, 'market.syncNoSymbols')); return; }
         setSyncing(true); setSyncMsg('');
-        let updated = 0, failed = 0, skipped = 0;
-        let next = entries;
-        for(const sym of symbols){
-            try{
-                const r = withQuote(next, await fetchQuote(sym));
-                next = r.rows;
-                if (r.valued) updated++; else skipped++;
-            }catch{ failed++; }
+        const quotes = await Promise.all(symbols.map(sym => fetchQuote(quoteCode(sym)).catch(() => null)));
+        if (!mounted.current) return;
+        // Apply to the rows as they are now, so edits made while the prices
+        // were loading stay.
+        let next = latest.current;
+        const count = { updatedRow: 0, needShares: 0, newerRow: 0 };
+        const dates = [];
+        for (const q of quotes) {
+            if (!q || latestRowOf(next, q.symbol) < 0) continue;
+            const r = withQuote(next, q);
+            next = r.rows;
+            count[r.status]++;
+            if (r.status === 'updatedRow') dates.push(q.as_of);
         }
-        setEntries(next);
-        persist(next);
+        update(next);
         setSyncing(false);
-        setSyncMsg(t(locale, 'market.syncSummary', { updated, failed, skipped }));
+        setSyncMsg([
+            t(locale, 'market.syncSummary', { updated: count.updatedRow, failed: quotes.filter(q => !q).length, skipped: count.needShares }),
+            count.newerRow ? t(locale, 'market.syncNewer', { count: count.newerRow }) : '',
+            dates.length ? t(locale, 'market.syncAsOf', { date: formatDate(dates.sort()[0], locale) }) : '',
+        ].filter(Boolean).join(' '));
     }
 
     const stale = !!result?.calcSnapshot && calcSnapshot('stocks', entries) !== result.calcSnapshot;
@@ -301,7 +328,7 @@ export function Stocks({ settings }) {
                 <button class="btn-ghost btn-sm" onClick=${doQuote} disabled=${quoteLoading || !quoteSym.trim()}>${quoteLoading ? t(locale, 'market.fetchingQuote') : t(locale, 'ui.fetchQuote')}</button>
                 <button class="btn-ghost btn-sm" onClick=${applyLatest} disabled=${quoteLoading || !quoteSym.trim()}>${t(locale, 'market.applyLatestPrice')}</button>
                 <button class="btn-ghost btn-sm" onClick=${syncAll} disabled=${syncing}>${syncing ? t(locale, 'market.syncingPrices') : t(locale, 'market.syncAllPrices')}</button>
-                ${lastQuote && html`<span class="muted" style="font-size:var(--fs-sm)">${t(locale, 'market.lastFetched')}: <strong>${formatCurrency(lastQuote.price, locale, lastQuote.currency)}</strong> ${show(lastQuote.symbol)}${typeof lastQuote.dividend_yield === 'number' ? ` · ${t(locale, 'market.dividendYield')} ${formatPercent(lastQuote.dividend_yield, locale)}` : ''}${lastQuote.delayed ? ` · ${t(locale, 'market.delayedAsOf', { date: lastQuote.as_of })}` : ''}</span>`}
+                ${lastQuote && html`<span class="muted" style="font-size:var(--fs-sm)">${t(locale, 'market.lastFetched')}: <strong>${formatCurrency(lastQuote.price, locale, lastQuote.currency)}</strong> ${show(lastQuote.symbol)}${typeof lastQuote.dividend_yield === 'number' ? ` · ${t(locale, 'market.dividendYield')} ${formatPercent(lastQuote.dividend_yield, locale)}` : ''}${lastQuote.delayed ? ` · ${t(locale, 'market.delayedAsOf', { date: formatDate(lastQuote.as_of, locale) })}` : ''}</span>`}
             </div>
             ${quoteStatus && (quoteIsError
                 ? html`<p style="font-size:var(--fs-sm); color:var(--danger)" role="alert">${quoteStatus}</p>`

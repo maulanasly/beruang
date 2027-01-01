@@ -152,7 +152,13 @@ fn snapshot_quote(symbol: &str) -> Option<StockQuoteResponse> {
         currency: row.currency.clone(),
         dividend_yield: row.dividend_yield,
         delayed: true,
-        as_of: file.as_of,
+        // The file may be refreshed on a day without trading; the price is
+        // from the last close.
+        as_of: file
+            .histories
+            .get(&row.symbol)
+            .and_then(|points| points.last())
+            .map_or(file.as_of, |p| p.date),
     })
 }
 
@@ -311,7 +317,15 @@ pub async fn search_idx_stocks(
     })
 }
 
+/// Trading day of a chart's price, in the exchange's own timezone.
+fn price_date(meta: &serde_json::Value) -> Option<NaiveDate> {
+    let time = meta.get("regularMarketTime")?.as_i64()?;
+    let offset = meta.get("gmtoffset").and_then(|o| o.as_i64()).unwrap_or(0);
+    chrono::DateTime::from_timestamp(time + offset, 0).map(|t| t.date_naive())
+}
+
 struct Snapshot {
+    as_of: Option<NaiveDate>,
     name: String,
     price: Option<f64>,
     currency: String,
@@ -382,6 +396,7 @@ async fn snapshot(client: &YahooClient, symbol: &str) -> Result<Snapshot, Market
     // price decide below.
     let _ = summary;
     Ok(Snapshot {
+        as_of: price_date(&meta),
         name,
         price,
         currency,
@@ -431,7 +446,7 @@ pub async fn latest_quote(
         currency: snap.currency,
         dividend_yield: snap.dividend_yield,
         delayed: false,
-        as_of: today(),
+        as_of: snap.as_of.unwrap_or_else(today),
     };
     cache.put(normalized, quote.clone());
     Ok(quote)
@@ -786,12 +801,23 @@ mod tests {
     }
 
     #[test]
+    fn price_date_uses_the_exchange_timezone() {
+        // 2026-12-29 18:30 UTC is already 30 December in Jakarta.
+        let meta = serde_json::json!({"regularMarketTime": 1798569000, "gmtoffset": 25200});
+        assert_eq!(super::price_date(&meta).unwrap().to_string(), "2026-12-30");
+        assert!(super::price_date(&serde_json::json!({})).is_none());
+    }
+
+    #[test]
     fn snapshot_fallback_serves_embedded_rows_as_delayed() {
         // Reads the real baked-in snapshot (committed by `make snapshot`).
         let quote = snapshot_quote("BBCA.JK").expect("snapshot has BBCA.JK");
         assert!(quote.delayed);
         assert!(quote.price > 0.0);
         assert!(snapshot_quote("NOPE.JK").is_none());
+        // Dated by the last trading day, not by when the file was made.
+        let file = super::SnapshotFile::embedded().unwrap();
+        assert_eq!(quote.as_of, file.histories["BBCA.JK"].last().unwrap().date);
 
         let history = snapshot_price_history("BBCA.JK", "1mo").expect("history");
         assert!(history.delayed);
