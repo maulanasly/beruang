@@ -168,6 +168,7 @@ export default {
     searchPlaceholder: 'Ketik untuk mencari kode saham IDX apa pun…',
     searching: 'Mencari…',
     noMatches: 'Tidak ada kode saham yang cocok. Coba kode lain atau nama perusahaan.',
+    searchDown: 'Pencarian saham sedang tidak tersedia. Kamu tetap bisa mengetik kode sahamnya langsung.',
     row: 'Baris',
     updatedRow: 'Nilai {symbol} per {date} tercatat di baris {row}.',
     helperNote:

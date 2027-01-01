@@ -12,7 +12,7 @@ pub use cache::TtlCache;
 pub use service::{
     index_history, kompas100, latest_quote, price_history, quote_cache, search_idx_stocks,
     top_dividend_yields, yields_cache, MarketError, QuoteCache, YieldsCache, INDEX_OPTIONS,
-    INDEX_PERIODS, KOMPAS100_STARTER,
+    INDEX_PERIODS, KOMPAS100_STARTER, SAVED_EXTRA,
 };
 pub use snapshot::{SnapshotFile, SNAPSHOT_VERSION};
 pub use types::{

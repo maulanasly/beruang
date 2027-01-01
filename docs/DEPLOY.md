@@ -99,6 +99,8 @@ snapshot` workflow (cron 11:00 UTC, after the IDX close) and auto-deployed
 via `Build + Deploy`, since the file is baked into the binary. When Yahoo
 edge rate-limits the VPS IP, quote/history/yields endpoints serve the
 snapshot flagged `delayed: true` with its `as_of` date instead of erroring.
-Search stays Yahoo-only. Regenerate manually with `make snapshot`; the
+Search then looks only through the saved stocks. The file holds last prices for
+Kompas100 plus nine former members (`SAVED_EXTRA`), and 1y histories for the 24
+starter stocks only. Regenerate manually with `make snapshot`; the
 producer refuses to overwrite on a bad Yahoo day (exit 1, workflow skips
 the commit).

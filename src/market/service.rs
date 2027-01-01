@@ -79,6 +79,23 @@ pub const KOMPAS100_STARTER: [(&str, &str); 24] = [
     ("UNVR.JK", "Unilever Indonesia Tbk"),
 ];
 
+/// Saved daily on top of the starter list, for when Yahoo limits the server:
+/// the rest of Kompas100 (August 2026 to January 2027) and the nine stocks
+/// that left it. Only the daily job reads this; nothing live fans out over it.
+pub const SAVED_EXTRA: [&str; 85] = [
+    "AADI.JK", "ACES.JK", "ADMR.JK", "AKRA.JK", "AMRT.JK", "ARCI.JK", "ARTO.JK", "BBTN.JK",
+    "BBYB.JK", "BFIN.JK", "BIPI.JK", "BKSL.JK", "BNBR.JK", "BREN.JK", "BRMS.JK", "BRPT.JK",
+    "BSDE.JK", "BTPS.JK", "BUKA.JK", "BULL.JK", "BUMI.JK", "BUVA.JK", "CBDK.JK", "CMRY.JK",
+    "COIN.JK", "CTRA.JK", "CUAN.JK", "DEWA.JK", "DSNG.JK", "DSSA.JK", "ELSA.JK", "EMAS.JK",
+    "EMTK.JK", "ENRG.JK", "ERAA.JK", "ESSA.JK", "EXCL.JK", "FILM.JK", "GGRM.JK", "HEAL.JK",
+    "HMSP.JK", "HRTA.JK", "HRUM.JK", "IMPC.JK", "INCO.JK", "INDY.JK", "INET.JK", "INTP.JK",
+    "ISAT.JK", "ITMG.JK", "JPFA.JK", "JSMR.JK", "KIJA.JK", "KPIG.JK", "LSIP.JK", "MAPA.JK",
+    "MAPI.JK", "MBMA.JK", "MIKA.JK", "MINA.JK", "MTEL.JK", "MYOR.JK", "NCKL.JK", "PANI.JK",
+    "PGEO.JK", "PNLF.JK", "PSAB.JK", "PTRO.JK", "PWON.JK", "RAJA.JK", "RATU.JK", "RMKE.JK",
+    "SCMA.JK", "SGER.JK", "SIDO.JK", "SMIL.JK", "SMRA.JK", "SSIA.JK", "TAPG.JK", "TCPI.JK",
+    "TINS.JK", "TOBA.JK", "TPIA.JK", "WIFI.JK", "WIRG.JK",
+];
+
 pub const INDEX_OPTIONS: [(&str, &str); 2] =
     [("^JKSE", "IDX Composite (IHSG)"), ("^JKLQ45", "LQ45")];
 pub const INDEX_PERIODS: [&str; 6] = ["1mo", "3mo", "6mo", "1y", "2y", "5y"];
@@ -153,12 +170,12 @@ fn snapshot_quote(symbol: &str) -> Option<StockQuoteResponse> {
         dividend_yield: row.dividend_yield,
         delayed: true,
         // The file may be refreshed on a day without trading; the price is
-        // from the last close.
+        // from the last close. Rows without a history carry their own date.
         as_of: file
             .histories
             .get(&row.symbol)
             .and_then(|points| points.last())
-            .map_or(file.as_of, |p| p.date),
+            .map_or(row.as_of, |p| p.date.min(row.as_of)),
     })
 }
 
@@ -310,11 +327,46 @@ pub async fn search_idx_stocks(
     if normalized.is_empty() {
         return Err(MarketError::Validation("Query is required.".to_string()));
     }
-    let payload = client.search(normalized, limit.max(1) * 4).await?;
+    let limit = limit.clamp(1, 50);
+    let items = match client.search(normalized, limit * 4).await {
+        Ok(payload) => filter_search_results(&payload, limit),
+        // Degraded tier: look through the saved stocks. No match there says
+        // nothing about the rest of the exchange, so it stays an error.
+        Err(error) => {
+            let saved = SnapshotFile::embedded()
+                .map(|file| search_saved(file, normalized, limit))
+                .unwrap_or_default();
+            if saved.is_empty() {
+                return Err(error.into());
+            }
+            saved
+        }
+    };
     Ok(IdxStockSearchResponse {
         query: normalized.to_string(),
-        items: filter_search_results(&payload, limit.clamp(1, 50)),
+        items,
     })
+}
+
+/// Saved stocks whose code or name contains `query`, code matches first.
+fn search_saved(file: &SnapshotFile, query: &str, limit: usize) -> Vec<IdxStockItem> {
+    let query = query.to_lowercase();
+    let mut hits: Vec<(bool, &StockQuoteResponse)> = file
+        .quotes
+        .values()
+        .filter_map(|q| {
+            let by_code = q.symbol.to_lowercase().starts_with(&query);
+            (by_code || q.name.to_lowercase().contains(&query)).then_some((!by_code, q))
+        })
+        .collect();
+    hits.sort_by(|a, b| (a.0, &a.1.symbol).cmp(&(b.0, &b.1.symbol)));
+    hits.into_iter()
+        .take(limit)
+        .map(|(_, q)| IdxStockItem {
+            symbol: q.symbol.clone(),
+            name: q.name.clone(),
+        })
+        .collect()
 }
 
 /// Trading day of a chart's price, in the exchange's own timezone.
@@ -689,6 +741,8 @@ fn snapshot_yields(limit: usize) -> Option<DividendYieldsResponse> {
     let mut items: Vec<DividendYieldItem> = file
         .quotes
         .values()
+        // Same stocks as the live board, which does not cover the extra ones.
+        .filter(|q| KOMPAS100_STARTER.iter().any(|(s, _)| *s == q.symbol))
         .filter(|q| q.dividend_yield.unwrap_or(0.0) > 0.0)
         .map(|q| DividendYieldItem {
             symbol: q.symbol.clone(),
@@ -725,6 +779,7 @@ mod tests {
         points_from_chart, snapshot_price_history, snapshot_quote, snapshot_yields, today,
         INDEX_PERIODS,
     };
+    use super::{search_saved, SnapshotFile, KOMPAS100_STARTER, SAVED_EXTRA};
 
     #[test]
     fn yield_normalization_matches_oracle() {
@@ -736,6 +791,40 @@ mod tests {
         assert_eq!(normalize_dividend_yield(None), None);
         assert_eq!(normalize_dividend_yield(Some(-1.0)), None);
         assert_eq!(normalize_dividend_yield(Some(f64::NAN)), None);
+    }
+
+    #[test]
+    fn saved_search_matches_code_then_name() {
+        let row = |symbol: &str, name: &str| {
+            serde_json::json!({"symbol": symbol, "name": name, "price": 1.0, "currency": "IDR",
+                "dividend_yield": null, "delayed": false, "as_of": "2026-12-30"})
+        };
+        let text = serde_json::json!({"version": 1, "as_of": "2026-12-30", "quotes": {
+            "BBRI.JK": row("BBRI.JK", "Bank Rakyat Indonesia"),
+            "BANK.JK": row("BANK.JK", "Aladin Syariah"),
+            "GOTO.JK": row("GOTO.JK", "GoTo Gojek Tokopedia"),
+        }})
+        .to_string();
+        let file = SnapshotFile::parse(&text).unwrap();
+        let find = |q: &str, n| -> Vec<String> {
+            search_saved(&file, q, n)
+                .into_iter()
+                .map(|i| i.symbol)
+                .collect()
+        };
+        assert_eq!(find("bank", 5), ["BANK.JK", "BBRI.JK"]);
+        assert_eq!(find("bank", 1), ["BANK.JK"]);
+        assert_eq!(find("gojek", 5), ["GOTO.JK"]);
+        assert!(find("zzzz", 5).is_empty());
+    }
+
+    #[test]
+    fn saved_extra_has_no_duplicates() {
+        let mut all: Vec<&str> = KOMPAS100_STARTER.iter().map(|(s, _)| *s).collect();
+        all.extend(SAVED_EXTRA);
+        let unique: std::collections::HashSet<_> = all.iter().collect();
+        assert_eq!(unique.len(), all.len());
+        assert!(all.iter().all(|s| s.ends_with(".JK")));
     }
 
     #[test]
